@@ -65,6 +65,21 @@ input,select,textarea{max-width:100%;min-width:0}
 .app.section-view .main{display:block;width:100%;padding:clamp(12px,3vw,28px)}
 @media(max-width:520px){.topbar{height:auto;min-height:60px;padding:8px 10px;gap:8px}.topbrand{font-size:14px;letter-spacing:1px}.topbrand img{width:32px;height:32px}.topright{gap:6px}.topright .btn{padding:9px 10px;font-size:12px}.app.menu-view .nav{grid-template-columns:1fr}.app.menu-view .sidebar{padding:16px 12px}.main{padding:12px}.welcome{display:block}.welcome .pill{display:inline-block;margin-top:8px}.grid{grid-template-columns:1fr}}
 .language-label{font-size:12px;color:var(--muted);white-space:nowrap}.language-select{max-width:118px;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#172B4D;font:inherit;font-size:13px}.app[dir="rtl"]{direction:rtl}.app[dir="rtl"] .topbar,.app[dir="rtl"] .topright{direction:rtl}.app[dir="rtl"] .sidebar,.app[dir="rtl"] .main{text-align:right}.app[dir="rtl"] table th,.app[dir="rtl"] table td{text-align:right}.app[dir="rtl"] input,.app[dir="rtl"] select,.app[dir="rtl"] textarea{text-align:right}@media(max-width:520px){.language-label{display:none}.language-select{max-width:92px;padding:8px 5px;font-size:12px}}
+
+/* Till history: readable stacked records on narrow screens */
+.till-mobile-list{display:none;gap:12px;margin-top:14px}
+.till-session-card{min-width:0;padding:14px;border:1px solid #dbe3ed;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(23,43,77,.06)}
+.till-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid #e8edf3}
+.till-card-heading strong{font-size:16px;overflow-wrap:anywhere;color:#172b4d}
+.till-status{flex:none;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:700;text-transform:capitalize;background:#eef2f7;color:#334155}
+.till-status.is-open{background:#e8f7ed;color:#176b35}
+.till-status.is-closed{background:#f1f3f6;color:#475569}
+.till-session-card dl{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0}
+.till-card-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;padding:8px 0;border-bottom:1px solid #f0f2f5;align-items:start}
+.till-card-field:last-child{border-bottom:0}
+.till-card-field dt{font-size:13px;color:#64748b;font-weight:600;overflow-wrap:anywhere}
+.till-card-field dd{margin:0;text-align:right;font-size:13px;font-weight:650;color:#172b4d;overflow-wrap:anywhere;word-break:normal}
+@media(max-width:650px){.till-desktop-table{display:none}.till-mobile-list{display:grid}.till-card-field{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
 </style>
 </head>
 <body>
@@ -1536,6 +1551,24 @@ async function tillManagementPage(){
   const staffById=new Map(staff.map(x=>[x.id,x]));
   const branchById=new Map((branchResult.data||[]).map(x=>[x.id,x.name]));
   const currency=businessResult.data?.currency_code||"SZL";
+  const mobileHtml=rows.map(x=>{
+    const sh=shiftBySession.get(x.id),person=sh?staffById.get(sh.staff_id):null;
+    const declaration=x.closing_declaration_status==="pending"?"Outstanding":x.closing_declaration_status==="submitted"?"Submitted":"—";
+    const variance=x.cash_variance===null||x.cash_variance===undefined?"—":currency+" "+Number(x.cash_variance).toFixed(2);
+    const fields=[
+      ["Till",esc(x.till_code)],
+      ["Branch",esc(branchById.get(x.branch_id)||"—")],
+      ["Cashier",esc(person?.full_name||"—")],
+      ["Opened",x.opened_at?new Date(x.opened_at).toLocaleString():"—"],
+      ["Status",esc(x.status)+(x.auto_closed_at?" · Auto-closed":"")],
+      ["Opening cash",currency+" "+Number(x.opening_float||0).toFixed(2)],
+      ["Expected cash",x.expected_cash===null?"—":currency+" "+Number(x.expected_cash).toFixed(2)],
+      ["Counted cash",x.counted_cash===null?"—":currency+" "+Number(x.counted_cash).toFixed(2)],
+      ["Variance",variance],
+      ["Declaration",declaration]
+    ];
+    return `<article class="till-session-card"><div class="till-card-heading"><strong>${esc(x.till_code)}</strong><span class="till-status ${x.status==="open"?"is-open":"is-closed"}">${esc(x.status)}</span></div><dl>${fields.slice(1).map(([label,value])=>`<div class="till-card-field"><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl></article>`;
+  }).join("");
   const html=rows.map(x=>{
     const sh=shiftBySession.get(x.id),person=sh?staffById.get(sh.staff_id):null;
     const declaration=x.closing_declaration_status==="pending"?"Outstanding":x.closing_declaration_status==="submitted"?"Submitted":"—";
@@ -1543,7 +1576,7 @@ async function tillManagementPage(){
     return `<tr><td>${esc(x.till_code)}</td><td>${esc(branchById.get(x.branch_id)||"—")}</td><td>${esc(person?.full_name||"—")}</td><td>${x.opened_at?new Date(x.opened_at).toLocaleString():"—"}</td><td>${esc(x.status)}${x.auto_closed_at?" · Auto-closed":""}</td><td>${currency} ${Number(x.opening_float||0).toFixed(2)}</td><td>${x.expected_cash===null?"—":currency+" "+Number(x.expected_cash).toFixed(2)}</td><td>${x.counted_cash===null?"—":currency+" "+Number(x.counted_cash).toFixed(2)}</td><td>${variance}</td><td>${declaration}</td></tr>`;
   }).join("");
   const pending=rows.filter(x=>x.closing_declaration_status==="pending").length;
-  $("pageContent").innerHTML=`<section class="panel"><h3>Till sessions and cash declarations</h3><p>${pending} closing cash declaration(s) awaiting submission. Cashier sessions close automatically at the configured business closing time when auto-close is enabled.</p><div class="table-wrap"><table><thead><tr><th>Till</th><th>Branch</th><th>Cashier</th><th>Opened</th><th>Status</th><th>Opening cash</th><th>Expected cash</th><th>Counted cash</th><th>Variance</th><th>Declaration</th></tr></thead><tbody>${html}</tbody></table></div></section>`;
+  $("pageContent").innerHTML=`<section class="panel"><h3>Till sessions and cash declarations</h3><p>${pending} closing cash declaration(s) awaiting submission. Cashier sessions close automatically at the configured business closing time when auto-close is enabled.</p><div class="till-desktop-table table-wrap"><table><thead><tr><th>Till</th><th>Branch</th><th>Cashier</th><th>Opened</th><th>Status</th><th>Opening cash</th><th>Expected cash</th><th>Counted cash</th><th>Variance</th><th>Declaration</th></tr></thead><tbody>${html}</tbody></table></div><div class="till-mobile-list">${mobileHtml}</div></section>`;
 }
 
 
