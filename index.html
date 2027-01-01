@@ -157,6 +157,39 @@ input,select,textarea{max-width:100%;min-width:0}
 @media(max-width:360px){.receipt-detail-grid{grid-template-columns:minmax(0,1fr)}}
 
 
+
+/* Expense history: polished table on desktop and labelled cards on phones */
+.expense-history-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:12px 14px;border:1px solid #dce5ef;border-radius:10px;background:#f5f8fc;color:#425873;font-size:13px;font-weight:700}
+.expense-history-summary strong{font-size:18px;color:#17345f}
+.expense-data-table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;background:#fff;font-size:13px}
+.expense-data-table thead th{padding:14px 11px;background:#17345f;color:#fff;text-align:left;font-size:12px;font-weight:800;border-bottom:3px solid #c6a15b}
+.expense-data-table tbody td{padding:13px 11px;border-bottom:1px solid #e3eaf2;color:#263b55;vertical-align:middle}
+.expense-data-table tbody tr:nth-child(even){background:#f3f7fc}
+.expense-reference{margin-top:4px;color:#718096;font-size:11px;overflow-wrap:anywhere}
+.expense-amount{font-weight:850;color:#17345f;font-variant-numeric:tabular-nums;white-space:nowrap}
+.expense-status,.staff-status{display:inline-block;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:850;text-transform:capitalize;white-space:nowrap}
+.expense-status.is-posted,.staff-status.is-active{background:#e5f5eb;color:#176b35}
+.expense-status.is-other,.staff-status.is-inactive{background:#fff2df;color:#8a5700}
+.expense-mobile-list,.staff-mobile-list{display:none;gap:12px;margin-top:14px}
+.expense-card,.staff-record-card{min-width:0;padding:14px;border:1px solid #dbe3ed;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(23,43,77,.05)}
+.expense-card-head,.staff-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:11px;margin-bottom:10px;border-bottom:2px solid #c6a15b}
+.expense-card-head>div,.staff-card-head>div{min-width:0;display:grid;gap:4px}
+.expense-card-head strong,.staff-card-head strong{color:#17345f;font-size:15px;overflow-wrap:anywhere}
+.expense-card-head small,.staff-card-head small{color:#718096;font-size:11px;overflow-wrap:anywhere}
+.expense-detail-grid,.staff-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.expense-detail-grid>div,.staff-detail-grid>div{min-width:0;padding:9px;border:1px solid #dce5f0;border-radius:9px;background:#f8fafd}
+.expense-detail-grid small,.staff-detail-grid small{display:block;margin-bottom:5px;color:#52657c;font-size:11px;font-weight:800}
+.expense-detail-grid strong,.staff-detail-grid strong{display:block;color:#172b4d;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.staff-data-table{width:100%;min-width:850px;border-collapse:separate;border-spacing:0;background:#fff;font-size:13px}
+.staff-data-table thead th{padding:14px 10px;background:#17345f;color:#fff;text-align:left;font-size:12px;font-weight:800;border-bottom:3px solid #c6a15b}
+.staff-data-table tbody td{padding:12px 10px;border-bottom:1px solid #e3eaf2;color:#263b55;vertical-align:middle}
+.staff-data-table tbody tr:nth-child(even){background:#f3f7fc}
+.staff-data-table tbody td:first-child{font-weight:750;color:#17345f}
+.staff-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.staff-card-actions .btn{flex:1 1 105px;margin:0;padding:10px 8px}
+@media(max-width:650px){.expense-desktop-table,.staff-desktop-table{display:none}.expense-mobile-list,.staff-mobile-list{display:grid}}
+@media(max-width:360px){.expense-detail-grid,.staff-detail-grid{grid-template-columns:minmax(0,1fr)}.staff-card-actions{display:grid;grid-template-columns:1fr}}
+
 /* Professional stock-count review */
 .sc-review-panel{border:1px solid #dce4ee}
 .sc-review-title{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:3px solid #c6a15b}
@@ -621,6 +654,20 @@ async function cashiersPage(){
         </div>
       </td>
     </tr>`).join("");
+  const staffCards=staff.map(x=>`
+    <article class="staff-record-card">
+      <div class="staff-card-head"><div><strong>${esc(x.full_name)}</strong><small>${esc(x.staff_code)}</small></div><span class="staff-status ${x.is_active?"is-active":"is-inactive"}">${x.is_active?"Active":"Inactive"}</span></div>
+      <div class="staff-detail-grid">
+        <div><small>Role</small><strong>${esc(x.staff_role)}</strong></div>
+        <div><small>Branch</small><strong>${esc(branchById.get(x.branch_id)?.name||"Not assigned")}</strong></div>
+        <div><small>Login</small><strong>${x.auth_user_id?"Login ready":"No login"}</strong></div>
+      </div>
+      <div class="staff-card-actions">
+        <button type="button" class="btn secondary staff-edit" data-id="${esc(x.id)}">Edit</button>
+        ${x.auth_user_id?"":`<button type="button" class="btn staff-login-setup" data-id="${esc(x.id)}" ${x.is_active?"":"disabled"}>${x.is_active?"Set up login":"Activate first"}</button>`}
+        <button type="button" class="btn secondary staff-toggle" data-id="${esc(x.id)}" data-active="${x.is_active}">${x.is_active?"Deactivate":"Activate"}</button>
+      </div>
+    </article>`).join("");
 
   $("pageContent").innerHTML=`
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:0">
@@ -671,8 +718,9 @@ async function cashiersPage(){
 
     <section class="panel">
       <h3>Staff members <span style="color:#78877f;font-weight:400">· first 100</span></h3>
-      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Staff Code</th><th>Role</th><th>Branch</th><th>Login</th><th>Status</th><th>Actions</th></tr></thead>
+      <div class="staff-desktop-table table-wrap"><table class="staff-data-table"><thead><tr><th>Staff member</th><th>Staff Code</th><th>Role</th><th>Branch</th><th>Login access</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>${rows||'<tr><td colspan="7" class="empty">No staff members have been added yet.</td></tr>'}</tbody></table></div>
+      <div class="staff-mobile-list">${staffCards||'<p class="empty">No staff members have been added yet.</p>'}</div>
       <p style="margin-top:12px;font-size:13px">Staff records are retained for accountability. Deactivation blocks future staff sign-ins; staff records are not deleted.</p>
     </section>
 
@@ -1846,7 +1894,9 @@ async function expensesPage(){
     <h3>Expense history</h3>
     <div class="pos-total" id="expenseHistoryTotal">${money(0)}</div>
     <p class="pos-mini">Total of posted expenses shown below.</p>
-    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Expense</th><th>Category</th><th>Method</th><th>Amount</th><th>Status</th></tr></thead><tbody id="expenseRows"><tr><td colspan="6" class="empty">Loading expenses…</td></tr></tbody></table></div>
+    <div class="expense-history-summary"><span>Posted expenses</span><strong id="expenseHistoryCount">0</strong></div>
+    <div class="expense-desktop-table table-wrap"><table class="expense-data-table"><thead><tr><th>Date paid</th><th>Expense / Reference</th><th>Category</th><th>Payment method</th><th>Amount</th><th>Status</th></tr></thead><tbody id="expenseRows"><tr><td colspan="6" class="empty">Loading expenses…</td></tr></tbody></table></div>
+    <div class="expense-mobile-list" id="expenseCards"><p class="empty">Loading expenses…</p></div>
   </section>`;
   const loadExpenses=async()=>{
     const result=await client.from("expenses").select("id,expense_number,description,amount,payment_method,expense_date,status,expense_categories(name)").eq("business_id",currentBusinessId).order("expense_date",{ascending:false}).limit(200);
@@ -1854,7 +1904,10 @@ async function expensesPage(){
     const rows=result.data||[];
     $("expenseHistoryTotal").textContent=money(rows.filter(x=>x.status==="posted").reduce((s,x)=>s+Number(x.amount||0),0));
     const names={cash:"Cash",mtn_momo:"MTN MoMo",bank_transfer:"Bank transfer",card:"Card"};
-    $("expenseRows").innerHTML=rows.map(x=>`<tr><td>${new Date(x.expense_date).toLocaleDateString()}</td><td>${esc(x.description)}<div class="pos-mini">${esc(x.expense_number)}</div></td><td>${esc(x.expense_categories?.name||"—")}</td><td>${esc(names[x.payment_method]||x.payment_method)}</td><td>${money(x.amount)}</td><td>${esc(x.status)}</td></tr>`).join("")||'<tr><td colspan="6" class="empty">No expenses recorded yet.</td></tr>';
+    const postedRows=rows.filter(x=>x.status==="posted");
+    $("expenseHistoryCount").textContent=String(postedRows.length);
+    $("expenseRows").innerHTML=rows.map(x=>`<tr><td>${new Date(x.expense_date).toLocaleDateString()}</td><td><strong>${esc(x.description)}</strong><div class="expense-reference">${esc(x.expense_number)}</div></td><td>${esc(x.expense_categories?.name||"—")}</td><td>${esc(names[x.payment_method]||x.payment_method)}</td><td class="expense-amount">${money(x.amount)}</td><td><span class="expense-status ${x.status==="posted"?"is-posted":"is-other"}">${esc(x.status)}</span></td></tr>`).join("")||'<tr><td colspan="6" class="empty">No expenses recorded yet.</td></tr>';
+    $("expenseCards").innerHTML=rows.map(x=>`<article class="expense-card"><div class="expense-card-head"><div><strong>${esc(x.description)}</strong><small>${esc(x.expense_number)}</small></div><span class="expense-status ${x.status==="posted"?"is-posted":"is-other"}">${esc(x.status)}</span></div><div class="expense-detail-grid"><div><small>Date paid</small><strong>${new Date(x.expense_date).toLocaleDateString()}</strong></div><div><small>Category</small><strong>${esc(x.expense_categories?.name||"—")}</strong></div><div><small>Payment method</small><strong>${esc(names[x.payment_method]||x.payment_method||"—")}</strong></div><div><small>Amount</small><strong class="expense-amount">${money(x.amount)}</strong></div></div></article>`).join("")||'<p class="empty">No expenses recorded yet.</p>';
   };
   $("expenseForm").onsubmit=async e=>{
     e.preventDefault();const button=$("saveExpense"),msg=$("expenseMessage");
