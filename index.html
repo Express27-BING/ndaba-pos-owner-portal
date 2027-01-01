@@ -156,6 +156,51 @@ input,select,textarea{max-width:100%;min-width:0}
 @media(max-width:650px){.goods-receipts-desktop{display:none}.goods-receipts-mobile{display:grid}}
 @media(max-width:360px){.receipt-detail-grid{grid-template-columns:minmax(0,1fr)}}
 
+
+/* Professional stock-count review */
+.sc-review-panel{border:1px solid #dce4ee}
+.sc-review-title{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:3px solid #c6a15b}
+.sc-review-title h3{margin:0 0 6px;color:#17345f}
+.sc-review-title p{margin:0;color:#53657c;font-size:13px}
+.sc-status{background:#e9eff7;color:#17345f;padding:7px 12px;border-radius:20px;font-size:12px;font-weight:800;text-transform:capitalize}
+.sc-intro{margin:14px 0;color:#42536a;line-height:1.55}
+.sc-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.sc-summary>div{padding:11px;border:1px solid #dce5ef;border-radius:10px;background:#f7f9fc}
+.sc-summary small{display:block;color:#52657c;font-size:11px;font-weight:750;margin-bottom:5px}
+.sc-summary strong{font-size:20px;color:#17345f;font-variant-numeric:tabular-nums}
+.sc-review-table{width:100%;min-width:790px;border-collapse:separate;border-spacing:0;font-size:13px}
+.sc-review-table thead th{background:#17345f;color:#fff;padding:13px 10px;text-align:left;font-size:12px;font-weight:800;border-bottom:3px solid #c6a15b;white-space:nowrap}
+.sc-review-table tbody td{padding:12px 10px;border-bottom:1px solid #e1e8f0;color:#25364c;vertical-align:middle}
+.sc-review-table tbody tr:nth-child(even){background:#f4f7fb}
+.sc-variance{display:inline-block;padding:5px 9px;border-radius:7px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-match{color:#176b39!important;background:#e6f5eb}
+.sc-short{color:#b42318!important;background:#fdebea}
+.sc-surplus{color:#1556a5!important;background:#e7f0ff}
+.sc-neutral{color:#64748b!important;background:#edf1f5}
+.sc-note-added{display:inline-block;padding:5px 8px;border-radius:7px;background:#e8f1ff;color:#194f91;font-size:12px;font-weight:750}
+.sc-muted{color:#8793a2}
+.sc-qty-entry{min-width:130px;display:grid;gap:5px}
+.sc-qty-entry input,.sc-card-entry input{width:100%;min-width:0;box-sizing:border-box;padding:10px;border:1px solid #bac8d8;border-radius:8px;font-size:14px}
+.sc-qty-entry .btn,.sc-card-entry .btn{padding:8px 10px}
+.sc-mobile-cards{display:none}
+.sc-product-card{padding:13px;border:1px solid #dce4ee;border-radius:12px;background:#fff;box-shadow:0 2px 7px rgba(23,43,77,.05)}
+.sc-product-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:10px;margin-bottom:10px;border-bottom:2px solid #c6a15b}
+.sc-product-head strong{font-size:15px;color:#17345f;overflow-wrap:anywhere}
+.sc-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sc-product-grid>div{min-width:0;border:1px solid #e0e7ef;border-radius:8px;overflow:hidden}
+.sc-product-grid small{display:block;padding:6px 8px;background:#eaf0f8;color:#23466e;font-size:10px;font-weight:800}
+.sc-product-grid strong{display:block;padding:8px;color:#1d2e43;font-size:13px;overflow-wrap:anywhere}
+.sc-investigation-cell{padding:0!important}
+.sc-investigation-cell small{margin-bottom:6px}
+.sc-card-entry{display:grid;gap:7px;margin-top:12px;padding-top:11px;border-top:1px solid #e3eaf2}
+.sc-card-entry label{font-size:12px;color:#334b68;font-weight:800}
+.sc-card-entry .btn,.sc-product-card>.btn{width:100%;margin-top:9px}
+.sc-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:17px;padding-top:14px;border-top:1px solid #dce4ee}
+.sc-approve-button{background:#17345f!important;border:1px solid #c6a15b!important;color:#fff!important;font-weight:800}
+.sc-posted-message{padding:11px;border-radius:8px;background:#e6f5eb;color:#176b39;font-weight:750}
+@media(max-width:650px){.sc-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-desktop-table{display:none}.sc-mobile-cards{display:grid;gap:11px}.sc-actions{display:grid;grid-template-columns:1fr}.sc-actions .btn{width:100%;margin:0}.sc-review-title h3{font-size:17px}}
+@media(max-width:360px){.sc-product-grid{grid-template-columns:minmax(0,1fr)}}
+
 </style>
 </head>
 <body>
@@ -775,15 +820,34 @@ async function openStockCount(countId){
   ]);
   if(lr.error){host.innerHTML='<section class="panel"><p>Could not load count products: '+esc(lr.error.message)+'</p></section>';return;}
   const lines=lr.data||[], complete=lines.length>0&&lines.every(l=>l.actual_quantity!==null);
-  const rows=lines.map(l=>{
+  const varianceValue=l=>Number(l.variance||0);
+  const varianceClass=l=>!l.actual_quantity?"sc-neutral":varianceValue(l)<0?"sc-short":varianceValue(l)>0?"sc-surplus":"sc-match";
+  const varianceText=l=>l.actual_quantity===null?"Pending":(varianceValue(l)>0?"+":"")+String(varianceValue(l));
+  const rowMarkup=l=>{
     const done=l.actual_quantity!==null;
     const qty=!done&&c.status==="in_progress"
-      ?'<div style="min-width:145px"><input class="sc-actual" data-product="'+esc(l.product_id)+'" type="number" min="0" step="any" inputmode="decimal" placeholder="Physical qty" style="padding:9px;margin-bottom:5px"><button type="button" class="btn sc-save-line" data-product="'+esc(l.product_id)+'" style="padding:8px 10px">Save count</button></div>'
-      :esc(done?l.actual_quantity:"—");
-    return '<tr><td>'+esc(l.products?.name||"Product")+'</td><td>'+esc(l.products?.base_unit_name||"units")+'</td><td>'+esc(l.expected_at_count??"Not captured")+'</td><td>'+qty+'</td><td>'+(done?esc(Number(l.variance)>0?"+"+Number(l.variance):Number(l.variance)||0):"—")+'</td><td>'+(l.investigation_notes?'<span class="pill">Note added</span>':"—")+'</td><td>'+(["submitted","under_investigation"].includes(c.status)?'<button type="button" class="btn secondary sc-investigate" data-product="'+esc(l.product_id)+'" style="padding:7px 9px">Add note</button>':"—")+'</td></tr>';
+      ?'<div class="sc-qty-entry"><input class="sc-actual" data-product="'+esc(l.product_id)+'" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter quantity"><button type="button" class="btn sc-save-line" data-product="'+esc(l.product_id)+'">Save count</button></div>'
+      :'<strong>'+esc(done?l.actual_quantity:"—")+'</strong>';
+    return '<tr><td><strong>'+esc(l.products?.name||"Product")+'</strong></td><td>'+esc(l.products?.base_unit_name||"units")+'</td><td>'+esc(l.expected_at_count??"Not captured")+'</td><td>'+qty+'</td><td><span class="sc-variance '+varianceClass(l)+'">'+esc(varianceText(l))+'</span></td><td>'+(l.investigation_notes?'<span class="sc-note-added">Note added</span>':'<span class="sc-muted">—</span>')+'</td><td>'+(["submitted","under_investigation"].includes(c.status)?'<button type="button" class="btn secondary sc-investigate" data-product="'+esc(l.product_id)+'">Add note</button>':"—")+'</td></tr>';
+  };
+  const rows=lines.map(rowMarkup).join("");
+  const cards=lines.map(l=>{
+    const done=l.actual_quantity!==null;
+    return '<article class="sc-product-card"><div class="sc-product-head"><strong>'+esc(l.products?.name||"Product")+'</strong><span class="sc-variance '+varianceClass(l)+'">'+esc(varianceText(l))+'</span></div><div class="sc-product-grid">'+
+      '<div><small>Unit</small><strong>'+esc(l.products?.base_unit_name||"units")+'</strong></div>'+
+      '<div><small>Expected at count</small><strong>'+esc(l.expected_at_count??"Not captured")+'</strong></div>'+
+      '<div><small>Physical quantity</small><strong>'+ (done?esc(l.actual_quantity):c.status==="in_progress"?'Not entered':'—')+'</strong></div>'+
+      '<div><small>Difference</small><strong class="'+varianceClass(l)+'">'+esc(varianceText(l))+'</strong></div>'+
+      '<div class="sc-investigation-cell"><small>Investigation</small>'+(l.investigation_notes?'<span class="sc-note-added">Note added</span>':'<span class="sc-muted">No note</span>')+'</div></div>'+
+      (!done&&c.status==="in_progress"?'<div class="sc-card-entry"><label>Enter physical quantity</label><input class="sc-actual" data-product="'+esc(l.product_id)+'" type="number" min="0" step="any" inputmode="decimal" placeholder="Physical quantity"><button type="button" class="btn sc-save-line" data-product="'+esc(l.product_id)+'">Save count</button></div>':"")+
+      (["submitted","under_investigation"].includes(c.status)?'<button type="button" class="btn secondary sc-investigate" data-product="'+esc(l.product_id)+'">Add investigation note</button>':"")+'</article>';
   }).join("");
   const canCancel=["in_progress","submitted","under_investigation"].includes(c.status), canApprove=["submitted","under_investigation"].includes(c.status);
-  host.innerHTML='<section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h3>Stock count '+esc(c.reference)+'</h3><p>'+esc(br.data?.name||"Branch")+' · '+new Date(c.created_at).toLocaleString()+'</p></div><span class="pill">'+esc(c.status.replaceAll("_"," "))+'</span></div><p>Expected quantity is captured when you begin counting each product. Enter the physical quantity found. Differences are shown for review before stock is adjusted.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Unit</th><th>Expected at count</th><th>Physical quantity</th><th>Difference</th><th>Investigation</th><th>Review</th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" class="empty">No stock-tracked products were found.</td></tr>')+'</tbody></table></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px">'+(c.status==="in_progress"?'<button type="button" class="btn" id="scSubmit" '+(complete?"": "disabled")+'>Submit completed count</button>':"")+(canApprove?'<button type="button" class="btn" id="scApprove">Approve and post stock adjustments</button>':"")+(canCancel?'<button type="button" class="btn secondary" id="scCancel">Cancel count</button>':"")+'<span id="scDetailMessage" class="status" role="status"></span></div>'+(c.status==="posted"?'<p class="status">This count has been approved and posted. Adjustments are recorded in stock movement history.</p>':"")+(c.status==="cancelled"?'<p class="status">Cancelled: '+esc(c.cancellation_reason||"")+'</p>':"")+'</section>';
+  const statusLabel=c.status.replaceAll("_"," ");
+  const shortageCount=lines.filter(l=>l.actual_quantity!==null&&Number(l.variance)<0).length;
+  const surplusCount=lines.filter(l=>l.actual_quantity!==null&&Number(l.variance)>0).length;
+  const matchCount=lines.filter(l=>l.actual_quantity!==null&&Number(l.variance)===0).length;
+  host.innerHTML='<section class="panel sc-review-panel"><div class="sc-review-title"><div><h3>Stock count '+esc(c.reference)+'</h3><p>'+esc(br.data?.name||"Branch")+' · '+new Date(c.created_at).toLocaleString()+'</p></div><span class="sc-status">'+esc(statusLabel)+'</span></div><p class="sc-intro">Compare the expected stock with the physical quantity counted. Review every difference before approving stock adjustments.</p><div class="sc-summary"><div><small>Products counted</small><strong>'+lines.filter(l=>l.actual_quantity!==null).length+' / '+lines.length+'</strong></div><div><small>Matching</small><strong class="sc-match">'+matchCount+'</strong></div><div><small>Shortages</small><strong class="sc-short">'+shortageCount+'</strong></div><div><small>Surpluses</small><strong class="sc-surplus">'+surplusCount+'</strong></div></div><div class="sc-desktop-table table-wrap"><table class="sc-review-table"><thead><tr><th>Product</th><th>Unit</th><th>Expected at count</th><th>Physical quantity</th><th>Difference</th><th>Investigation</th><th>Review</th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" class="empty">No stock-tracked products were found.</td></tr>')+'</tbody></table></div><div class="sc-mobile-cards">'+(cards||'<p class="empty">No stock-tracked products were found.</p>')+'</div><div class="sc-actions">'+(c.status==="in_progress"?'<button type="button" class="btn" id="scSubmit" '+(complete?"": "disabled")+'>Submit completed count</button>':"")+(canApprove?'<button type="button" class="btn sc-approve-button" id="scApprove">Approve and post stock adjustments</button>':"")+(canCancel?'<button type="button" class="btn secondary" id="scCancel">Cancel count</button>':"")+'<span id="scDetailMessage" class="status" role="status"></span></div>'+(c.status==="posted"?'<p class="sc-posted-message">This count has been approved and posted. Adjustments are recorded in stock movement history.</p>':"")+(c.status==="cancelled"?'<p class="status">Cancelled: '+esc(c.cancellation_reason||"")+'</p>':"")+'</section>';
   host.querySelectorAll(".sc-save-line").forEach(b=>b.onclick=async()=>{const pid=b.dataset.product,input=host.querySelector('.sc-actual[data-product="'+pid+'"]'),msg=$("scDetailMessage"),actual=Number(input?.value);if(!input||input.value.trim()===""||!Number.isFinite(actual)||actual<0){msg.textContent="Enter a valid physical quantity of zero or more.";return;}b.disabled=true;msg.textContent="Saving product count…";try{const first=await client.rpc("begin_stock_count_product",{p_business_id:currentBusinessId,p_stock_count_id:countId,p_product_id:pid});if(first.error)throw first.error;const {data,error}=await client.rpc("record_stock_count_line",{p_business_id:currentBusinessId,p_stock_count_id:countId,p_product_id:pid,p_actual_quantity:actual});if(error)throw error;if(!data?.success)throw new Error("The server did not confirm the product count.");await openStockCount(countId);}catch(e){msg.textContent="Could not save this product count: "+(e?.message||"Please try again.");b.disabled=false;}});
   host.querySelectorAll(".sc-investigate").forEach(b=>b.onclick=async()=>{const note=prompt("Enter an investigation note for this product (at least 3 characters):");if(note===null)return;const msg=$("scDetailMessage");b.disabled=true;msg.textContent="Saving investigation note…";try{const {data,error}=await client.rpc("add_stock_count_investigation_note",{p_business_id:currentBusinessId,p_stock_count_id:countId,p_product_id:b.dataset.product,p_note:note});if(error)throw error;if(!data?.success)throw new Error("The server did not confirm the note.");await openStockCount(countId);}catch(e){msg.textContent="Could not save note: "+(e?.message||"Please try again.");b.disabled=false;}});
   const submit=$("scSubmit");if(submit)submit.onclick=async()=>{if(!confirm("Submit this completed stock count for final Owner approval?"))return;const msg=$("scDetailMessage");submit.disabled=true;msg.textContent="Submitting stock count…";try{const {data,error}=await client.rpc("submit_stock_count",{p_business_id:currentBusinessId,p_stock_count_id:countId});if(error)throw error;if(!data?.success)throw new Error("The server did not confirm submission.");await stockCountingPage();await openStockCount(countId);}catch(e){msg.textContent="Could not submit count: "+(e?.message||"Please try again.");submit.disabled=false;}};
