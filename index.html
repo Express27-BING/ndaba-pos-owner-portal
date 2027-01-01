@@ -246,6 +246,13 @@ input,select,textarea{max-width:100%;min-width:0}
 <button class="btn full" id="showRegistration">Register Your Shop</button>
 <button class="btn full secondary" id="showExistingOwner">Existing Shop Owner? Sign In</button>
 </section>
+<section id="application" class="hidden">
+<p>Your email is verified. Check and correct your shop details, then submit your application for Super Admin review.</p>
+<label for="appBusinessName">Shop / Business Name</label><input id="appBusinessName" autocomplete="organization" maxlength="120" placeholder="Enter your business name">
+<label for="appOwnerName">Owner Full Name</label><input id="appOwnerName" autocomplete="name" maxlength="120" placeholder="Enter your full name">
+<label for="appPhone">Mobile Phone Number</label><input id="appPhone" type="tel" autocomplete="tel" maxlength="30" placeholder="Enter your phone number">
+<button class="btn full" id="submitApplication">Submit Shop Application</button>
+</section>
 <section id="registration" class="hidden">
 <p>Start with the shop owner and business details. Your application will be reviewed before the shop becomes active.</p>
 <label for="regBusinessName">Shop / Business Name</label><input id="regBusinessName" autocomplete="organization" maxlength="120" placeholder="Enter your business name">
@@ -401,6 +408,19 @@ if(OWNER_APP_MODE){
     finally{btn.disabled=false;}
   };
 }
+$("submitApplication").onclick=async()=>{
+  const details={business_name:$("appBusinessName").value.trim(),owner_full_name:$("appOwnerName").value.trim(),phone:$("appPhone").value.trim()};
+  if(details.business_name.length<2||details.business_name.length>120){authMessage("Enter a business name between 2 and 120 characters.");return;}
+  if(details.owner_full_name.length<2||details.owner_full_name.length>160){authMessage("Enter the owner's full name.");return;}
+  if(details.phone.length<5||details.phone.length>40){authMessage("Enter a valid mobile phone number.");return;}
+  const btn=$("submitApplication");btn.disabled=true;authMessage("Saving your corrected details…");
+  try{
+    const {data,error}=await client.auth.updateUser({data:{ndaba_shop_registration:details}});
+    if(error||!data?.user){authMessage(error?.message||"Your details could not be saved. Please try again.");return;}
+    await submitShopRegistration(data.user,details);
+  }catch(err){authMessage("Your application could not be submitted. Check your connection and try again.");}
+  finally{btn.disabled=false;}
+};
 async function submitShopRegistration(user,details){
   authMessage("Email verified. Submitting your shop application…");
   const {data,error}=await client.functions.invoke("shop-registration",{body:details});
@@ -415,7 +435,7 @@ async function submitShopRegistration(user,details){
   return true;
 }
 let currentBusinessId=null, currentBusinessName="", currentRole="", currentUser=null, currentStaffId=null, currentStaffName="", currentStaffBranchId=null, managerReviewOpen=false;
-function authShow(which){["welcome","registration","login","staffLogin","forgot","newPassword"].forEach(id=>$(id).classList.toggle("hidden",id!==which));const titles={welcome:"Welcome to Ndaba POS",registration:"Register Your Shop",login:"Owner sign in",staffLogin:"Staff sign in",forgot:"Reset password",newPassword:"Choose a new password"};if($("authHeading"))$("authHeading").textContent=titles[which]||"Ndaba POS";}
+function authShow(which){["welcome","application","registration","login","staffLogin","forgot","newPassword"].forEach(id=>$(id).classList.toggle("hidden",id!==which));const titles={welcome:"Welcome to Ndaba POS",application:"Complete Shop Application",registration:"Register Your Shop",login:"Owner sign in",staffLogin:"Staff sign in",forgot:"Reset password",newPassword:"Choose a new password"};if($("authHeading"))$("authHeading").textContent=titles[which]||"Ndaba POS";}
 function authMessage(t){$("authStatus").textContent=t;}
 $("showStaffLogin").onclick=e=>{e.preventDefault();authShow("staffLogin");authMessage("");};
 $("showOwnerLogin").onclick=e=>{e.preventDefault();authShow("login");authMessage("");};
@@ -429,7 +449,7 @@ const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location
 $("sendReset").disabled=false;authMessage(error?error.message:"Password-reset email sent. Open the email and follow its link.");};
 $("loginBtn").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){authMessage("Enter your email and password.");return;}
 $("loginBtn").disabled=true;authMessage("Signing in…");const {data,error}=await client.auth.signInWithPassword({email,password});$("loginBtn").disabled=false;
-if(error){authMessage(error.message);return;}if(OWNER_APP_MODE&&data.user?.user_metadata?.ndaba_shop_registration){await submitShopRegistration(data.user,data.user.user_metadata.ndaba_shop_registration);return;}await loadBusiness(data.user);};
+if(error){authMessage(error.message);return;}if(OWNER_APP_MODE&&data.user?.user_metadata?.ndaba_shop_registration){const saved=data.user.user_metadata.ndaba_shop_registration;$("appBusinessName").value=saved.business_name||"";$("appOwnerName").value=saved.owner_full_name||"";$("appPhone").value=saved.phone||"";authShow("application");authMessage("Please check your saved details and submit your shop application.");return;}await loadBusiness(data.user);};
 $("staffLoginBtn").onclick=async()=>{
 if(OWNER_APP_MODE){authMessage("Staff sign-in is not available in the Owner App.");return;}
 const staffCode=$("staffCodeLogin").value.trim().toUpperCase(),pin=$("staffPinLogin").value;
