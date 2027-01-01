@@ -1816,15 +1816,52 @@ async function settingsPage(){
 const {data,error}=await client.from("businesses").select("name,trading_name,physical_address,phone,email,currency_code,tax_enabled,tax_label,tax_rate,timezone,business_closing_time,auto_close_tills").eq("id",currentBusinessId).maybeSingle();
 if(error||!data){await comingSoon("Business profile details could not be loaded.");return;}
 const closeTime=String(data.business_closing_time||"18:00").slice(0,5);
-$("pageContent").innerHTML=`<section class="panel"><h3>Business profile</h3><p><strong>Business name:</strong> ${esc(data.name)}</p><p><strong>Trading name:</strong> ${esc(data.trading_name||"—")}</p><p><strong>Address:</strong> ${esc(data.physical_address||"—")}</p><p><strong>Phone:</strong> ${esc(data.phone||"—")}</p><p><strong>Email:</strong> ${esc(data.email||"—")}</p><p><strong>Currency:</strong> ${esc(data.currency_code||"—")}</p><p><strong>Tax:</strong> ${data.tax_enabled?"Enabled":"Disabled"} ${data.tax_enabled?"· "+esc(data.tax_label||"Tax")+" "+esc(data.tax_rate??"")+"%":""}</p></section>
+$("pageContent").innerHTML=`
+<section class="panel">
+<h3>Business profile</h3>
+<p class="pos-mini">Update the details that identify your business. These details can also be displayed on customer receipts.</p>
+<div class="pos-row">
+<div><label for="profileBusinessName">Registered business name</label><input class="pos-field" id="profileBusinessName" maxlength="120" value="${esc(data.name||"")}" required></div>
+<div><label for="profileTradingName">Trading name</label><input class="pos-field" id="profileTradingName" maxlength="120" value="${esc(data.trading_name||"")}"></div>
+<div><label for="profilePhone">Business phone</label><input class="pos-field" id="profilePhone" type="tel" maxlength="40" value="${esc(data.phone||"")}"></div>
+<div><label for="profileEmail">Business email</label><input class="pos-field" id="profileEmail" type="email" maxlength="160" value="${esc(data.email||"")}"></div>
+</div>
+<label for="profileAddress">Physical business address</label><textarea class="pos-field" id="profileAddress" rows="3" maxlength="500">${esc(data.physical_address||"")}</textarea>
+<p class="pos-mini">Business currency: <strong>${esc(data.currency_code||"SZL")}</strong> (managed by your platform setup).</p>
+<h4>Tax settings</h4>
+<label style="display:flex;align-items:center;gap:10px;font-weight:600"><input id="profileTaxEnabled" type="checkbox" style="width:auto" ${data.tax_enabled?"checked":""}> Enable tax on sales</label>
+<div class="pos-row">
+<div><label for="profileTaxLabel">Tax name</label><input class="pos-field" id="profileTaxLabel" maxlength="40" value="${esc(data.tax_label||"VAT")}"></div>
+<div><label for="profileTaxRate">Tax rate (%)</label><input class="pos-field" id="profileTaxRate" type="number" min="0" max="100" step="0.01" value="${esc(data.tax_rate??0)}"></div>
+</div>
+<div class="pos-actions" style="margin-top:12px"><button class="btn" id="saveBusinessProfile">Save business profile</button><span id="profileSaveMessage" class="status" role="status"></span></div>
+</section>
 <section class="panel" style="margin-top:16px"><h3>Till automatic closing</h3><p>Choose the local business closing time. The system checks every minute and automatically closes any open till session once this time is reached. The cashier's closing cash declaration remains outstanding until the physical money is counted and submitted.</p>
 <label for="businessClosingTime">Business closing time</label><input id="businessClosingTime" class="pos-field" type="time" value="${esc(closeTime)}">
 <label style="display:flex;align-items:center;gap:10px;font-weight:600"><input id="autoCloseTills" type="checkbox" style="width:auto" ${data.auto_close_tills?"checked":""}> Enable automatic till closing</label>
 <p class="pos-mini">Business time zone: ${esc(data.timezone||"Africa/Mbabane")}. If enabled after today's closing time, any till still open will be closed at the next scheduled check.</p>
 <button class="btn" id="saveTillSettings">Save till settings</button><p id="tillSettingsMessage" class="status"></p></section>`;
+$("profileTaxEnabled").onchange=()=>{$("profileTaxLabel").disabled=!$("profileTaxEnabled").checked;$("profileTaxRate").disabled=!$("profileTaxEnabled").checked;};
+$("profileTaxEnabled").dispatchEvent(new Event("change"));
+$("saveBusinessProfile").onclick=async()=>{
+  const name=$("profileBusinessName").value.trim();
+  const email=$("profileEmail").value.trim();
+  const rate=Number($("profileTaxRate").value||0);
+  if(!name){$("profileSaveMessage").textContent="Enter the registered business name.";return;}
+  if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){$("profileSaveMessage").textContent="Enter a valid business email address.";return;}
+  if(!Number.isFinite(rate)||rate<0||rate>100){$("profileSaveMessage").textContent="Tax rate must be between 0 and 100.";return;}
+  const btn=$("saveBusinessProfile");btn.disabled=true;$("profileSaveMessage").textContent="Saving business profile…";
+  const changes={name,trading_name:$("profileTradingName").value.trim()||null,physical_address:$("profileAddress").value.trim()||null,phone:$("profilePhone").value.trim()||null,email:email||null,tax_enabled:$("profileTaxEnabled").checked,tax_label:$("profileTaxLabel").value.trim()||"VAT",tax_rate:rate};
+  const {data:saved,error}=await client.from("businesses").update(changes).eq("id",currentBusinessId).select("id,name").maybeSingle();
+  btn.disabled=false;
+  if(error||!saved){$("profileSaveMessage").textContent="Business profile was not saved: "+(error?.message||"No business record was updated. Check your Owner access.");return;}
+  currentBusinessName=saved.name;
+  $("businessName").textContent=saved.name+" · "+(data.currency_code||"SZL");
+  $("profileSaveMessage").textContent="Business profile saved successfully.";
+};
 $("saveTillSettings").onclick=async()=>{
   const time=$("businessClosingTime").value;
-  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){ $("tillSettingsMessage").textContent="Enter a valid business closing time.";return; }
+  if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)){ $("tillSettingsMessage").textContent="Enter a valid business closing time.";return; }
   const btn=$("saveTillSettings");btn.disabled=true;$("tillSettingsMessage").textContent="Saving settings…";
   const {error}=await client.from("businesses").update({business_closing_time:time,auto_close_tills:$("autoCloseTills").checked}).eq("id",currentBusinessId);
   btn.disabled=false;
