@@ -1,0 +1,1813 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little by Little POS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js';"></script>
+<style>
+:root{font-family:Arial,sans-serif;color:#172B4D;background:#F3F6FA;--green:#172B4D;--gold:#C6A15B;--muted:#64748B;--line:#E1E7EF}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#F3F6FA;color:#172B4D}button,input{font:inherit}button{cursor:pointer}
+.auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}
+.auth-card{width:min(100%,440px);background:white;border-radius:18px;padding:28px;box-shadow:0 10px 35px #17202a18}
+.brand{font-size:13px;font-weight:800;letter-spacing:2px;color:var(--gold)}
+h1{margin:8px 0 6px;font-size:27px}p{color:var(--muted);line-height:1.5}
+label{display:block;margin:16px 0 6px;font-weight:600;font-size:14px}
+input{width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px;font-size:16px}
+.btn{padding:12px 16px;border:0;border-radius:9px;background:var(--green);color:white;font-weight:700}
+.btn.full{width:100%;margin-top:18px}.btn.secondary{background:#E8EDF5;color:#172B4D}
+a{color:#263F68;display:inline-block;margin-top:14px;font-size:14px}
+.hidden{display:none!important}.status{margin-top:14px;font-size:14px;line-height:1.45;color:#40536F}
+.note{font-size:13px;background:#f4f6f7;padding:12px;border-radius:8px;white-space:pre-wrap}
+.app{min-height:100vh}.topbar{height:66px;background:#FFFFFF;border-bottom:1px solid #E1E7EF;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:5}
+.topbrand{font-size:14px;letter-spacing:1.5px;font-weight:800;color:#172B4D}.topright{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 66px)}
+.sidebar{background:#172B4D;border-right:1px solid #263F68;padding:22px 14px}
+.side-label{font-size:11px;color:#B8C5D9;font-weight:700;letter-spacing:1.2px;padding:0 12px 10px}
+.nav{display:flex;flex-direction:column;gap:5px}.nav button{border:0;background:transparent;text-align:left;padding:12px;border-radius:9px;color:#DCE5F2;font-weight:600}
+.nav button.active,.nav button:hover{background:#2B456F;color:#FFFFFF}
+.main{padding:28px;max-width:1400px;width:100%;margin:0 auto;background:#F3F6FA}
+.welcome{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:22px}
+h2{margin:0 0 7px;font-size:25px}.sub{margin:0;color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0}
+.metric,.panel{background:#FFFFFF;border:1px solid #E1E7EF;border-radius:13px;padding:18px}
+.metric small{display:block;color:var(--muted);font-size:13px;margin-bottom:12px}.metric strong{font-size:28px;color:#172B4D}
+.panel h3{margin:0 0 12px;font-size:16px}.panel p{margin:0;font-size:14px}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:#68756f;font-size:12px}
+.empty{padding:24px;text-align:center;color:var(--muted);font-size:14px}
+.pill{display:inline-block;border-radius:30px;padding:5px 9px;background:#E8EDF5;color:#172B4D;font-size:12px;font-weight:700}
+.account-status{border:1px solid;border-radius:12px;padding:14px 16px;margin:0 0 18px;background:#fff;font-size:14px;line-height:1.5}.account-status strong{display:block;font-size:15px;margin-bottom:4px}.account-status.active{border-color:#86C99A;background:#F0FBF3;color:#176B35}.account-status.warning{border-color:#E8C46A;background:#FFF9E8;color:#805B08}.account-status.inactive{border-color:#E5A0A0;background:#FFF2F2;color:#A32121}.account-status.neutral{border-color:#CBD5E1;background:#F8FAFC;color:#475569}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.sidebar{background:#172B4D;padding:10px;border-right:0;border-bottom:1px solid #263F68}.side-label{display:none}.nav{flex-direction:row;overflow:auto}.nav button{white-space:nowrap;padding:10px}.main{padding:18px}.grid{grid-template-columns:1fr 1fr}.topbar{padding:0 16px}.welcome{display:block}}
+@media(max-width:440px){.grid{grid-template-columns:1fr}.topright span{display:none}}
+</style>
+</head>
+<body>
+<div class="auth-wrap" id="authWrap">
+<main class="auth-card">
+<div class="brand">LITTLE BY LITTLE</div><h1>Point of Sale</h1>
+<p id="intro">Choose Owner sign in or Staff sign in to continue.</p>
+<section id="login">
+<label for="email">Owner email</label><input id="email" type="email" autocomplete="username">
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Your Supabase account password">
+<button class="btn full" id="loginBtn">Owner sign in</button><a href="#" id="forgotLink">Forgot your password?</a><br><a href="#" id="showStaffLogin">Staff sign in with Staff Code and PIN</a>
+</section>
+<section id="staffLogin" class="hidden">
+<p>Staff members: use the Staff Code and four-digit PIN given by your business owner.</p>
+<label for="staffCodeLogin">Staff Code</label><input id="staffCodeLogin" type="text" autocomplete="username" autocapitalize="characters" maxlength="32" placeholder="Enter Staff Code">
+<label for="staffPinLogin">Four-digit PIN</label><input id="staffPinLogin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" placeholder="Enter your PIN">
+<button class="btn full" id="staffLoginBtn">Staff sign in</button><a href="#" id="showOwnerLogin">Owner sign in</a>
+</section>
+<section id="forgot" class="hidden"><p>Enter your owner email. We will send a secure password-reset link.</p>
+<label for="resetEmail">Owner email</label><input id="resetEmail" type="email" autocomplete="email" >
+<button class="btn full" id="sendReset">Send reset email</button><a href="#" id="backLogin">Back to sign in</a></section>
+<section id="newPassword" class="hidden"><p>Choose a new password for your owner account.</p>
+<label for="newPass">New password</label><input id="newPass" type="password" autocomplete="new-password" minlength="8">
+<label for="confirmPass">Confirm new password</label><input id="confirmPass" type="password" autocomplete="new-password" minlength="8">
+<button class="btn full" id="savePassword">Save new password</button></section>
+<div id="authStatus" class="status" role="status"></div>
+</main></div>
+
+<div class="app hidden" id="app">
+<header class="topbar"><div class="topbrand">LITTLE BY LITTLE <span style="font-weight:400;color:#78877f">| POS</span></div>
+<div class="topright"><span id="userLabel"></span><button class="btn secondary hidden" id="managerReviewBtn" type="button">Till review</button><button class="btn secondary" id="signOut">Sign out</button></div></header>
+<div class="layout">
+<aside class="sidebar"><div class="side-label">OWNER MENU</div><nav class="nav" id="nav">
+<button class="active" data-page="dashboard">Dashboard</button><button data-page="products">Products</button>
+<button data-page="stock">Stock</button><button data-page="branches">Branches</button><button data-page="cashiers">Staff Management</button>
+<button data-page="sales">Sales</button><button data-page="till">Till Management</button><button data-page="expenses">Expenses</button><button data-page="reports">Reports</button>
+<button data-page="subscription">Subscription</button><button data-page="settings">Business Settings</button>
+</nav></aside>
+<main class="main">
+<div class="welcome"><div><h2 id="pageTitle">Dashboard</h2><p class="sub" id="businessName">Loading your business…</p></div><span class="pill">Owner area</span></div>
+<div id="pageContent"><p>Loading dashboard…</p></div>
+<div id="appStatus" class="status" role="status"></div>
+</main></div></div>
+
+<script>
+const SUPABASE_URL = "https://ijspqykluofoqqbadgln.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wz4gGbuQfJ341SdyJj4IPA_CYXCG1qi";
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = id => document.getElementById(id);
+const OWNER_APP_MODE = new URLSearchParams(location.search).get("app") === "owner";
+if(OWNER_APP_MODE){
+  $("intro").textContent="Sign in with your shop owner account to manage your business.";
+  $("showStaffLogin").style.display="none";
+  $("staffLogin").classList.add("hidden");
+}
+let currentBusinessId=null, currentBusinessName="", currentRole="", currentUser=null, currentStaffId=null, currentStaffName="", currentStaffBranchId=null, managerReviewOpen=false;
+function authShow(which){["login","staffLogin","forgot","newPassword"].forEach(id=>$(id).classList.toggle("hidden",id!==which));}
+function authMessage(t){$("authStatus").textContent=t;}
+$("showStaffLogin").onclick=e=>{e.preventDefault();authShow("staffLogin");authMessage("");};
+$("showOwnerLogin").onclick=e=>{e.preventDefault();authShow("login");authMessage("");};
+function appMessage(t){$("appStatus").textContent=t||"";}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("forgotLink").onclick=e=>{e.preventDefault();$("resetEmail").value=$("email").value;authShow("forgot");authMessage("");};
+$("backLogin").onclick=e=>{e.preventDefault();authShow("login");authMessage("");};
+$("sendReset").onclick=async()=>{const email=$("resetEmail").value.trim();if(!email){authMessage("Enter your owner email.");return;}
+$("sendReset").disabled=true;authMessage("Sending reset email…");
+const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+$("sendReset").disabled=false;authMessage(error?error.message:"Password-reset email sent. Open the email and follow its link.");};
+$("loginBtn").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){authMessage("Enter your email and password.");return;}
+$("loginBtn").disabled=true;authMessage("Signing in…");const {data,error}=await client.auth.signInWithPassword({email,password});$("loginBtn").disabled=false;
+if(error){authMessage(error.message);return;}await loadBusiness(data.user);};
+$("staffLoginBtn").onclick=async()=>{
+if(OWNER_APP_MODE){authMessage("Staff sign-in is not available in the Owner App.");return;}
+const staffCode=$("staffCodeLogin").value.trim().toUpperCase(),pin=$("staffPinLogin").value;
+if(!/^[A-Z0-9._-]{2,32}$/.test(staffCode)){authMessage("Enter a valid Staff Code.");return;}
+if(!/^\d{4}$/.test(pin)){authMessage("Enter your four-digit PIN.");return;}
+const btn=$("staffLoginBtn");btn.disabled=true;authMessage("Verifying Staff Code and PIN…");
+try{
+const {data,error}=await client.functions.invoke("cashier-login",{body:{staff_code:staffCode,pin}});
+if(error||!data?.success||!data?.token_hash){authMessage(data?.error||error?.message||"Staff sign-in could not be completed.");return;}
+const {data:sessionData,error:sessionError}=await client.auth.verifyOtp({token_hash:data.token_hash,type:data.token_type||"magiclink"});
+if(sessionError||!sessionData?.user){authMessage(sessionError?.message||"Secure staff session could not be established. Try again.");return;}
+$("staffPinLogin").value="";await loadBusiness(sessionData.user);
+}catch(err){authMessage("Staff sign-in failed. Check your connection and try again.");}
+finally{btn.disabled=false;}
+};
+async function loadBusiness(user){
+const {data,error}=await client.from("business_members").select("business_id,role,businesses(name,currency_code)").eq("user_id",user.id);
+if(error){authMessage("Signed in, but could not load your business: "+error.message);return;}
+const membership=(data||[]).find(x=>OWNER_APP_MODE?x.role==="owner":["owner","admin"].includes(x.role));
+if(OWNER_APP_MODE&&!membership){await client.auth.signOut();authMessage("This app is for shop owners only. Sign in with an owner account for a registered business.");return;}
+if(membership){
+currentUser=user;currentStaffId=null;currentStaffName="";currentBusinessId=membership.business_id;currentRole=membership.role;
+currentBusinessName=membership.businesses?.name||"Your business";
+$("businessName").textContent=currentBusinessName+" · "+(membership.businesses?.currency_code||"SZL");
+$("userLabel").textContent=user.email||"";
+$("nav").style.display="";document.querySelector(".side-label").textContent="OWNER MENU";
+document.querySelector(".welcome .pill").textContent="Owner area";
+$("authWrap").classList.add("hidden");$("app").classList.remove("hidden");
+await showPage("dashboard");return;
+}
+const {data:staff,error:staffError}=await client.from("staff").select("id,business_id,branch_id,full_name,staff_code,staff_role,is_active,can_use_pos").eq("auth_user_id",user.id).maybeSingle();
+if(staffError||!staff||!staff.is_active||!staff.can_use_pos){
+await client.auth.signOut();authMessage(staffError?"Could not verify your staff profile: "+staffError.message:"This account does not have active staff access. Contact the business owner.");return;
+}
+const {data:business,error:businessError}=await client.from("businesses").select("name,currency_code").eq("id",staff.business_id).maybeSingle();
+if(businessError||!business){await client.auth.signOut();authMessage("Your business details could not be loaded. Contact the business owner.");return;}
+currentUser=user;currentStaffId=staff.id;currentStaffName=staff.full_name;currentStaffBranchId=staff.branch_id;currentBusinessId=staff.business_id;currentRole=staff.staff_role;
+currentBusinessName=business.name||"Your business";
+$("businessName").textContent=currentBusinessName+" · "+(business.currency_code||"SZL");
+$("userLabel").textContent=staff.full_name+" · "+staff.staff_role;
+$("nav").style.display="none";$("managerReviewBtn").classList.toggle("hidden",staff.staff_role!=="manager");managerReviewOpen=false;document.querySelector(".side-label").textContent="STAFF AREA";
+document.querySelector(".welcome .pill").textContent=staff.staff_role==="manager"?"Manager area":"Cashier area";
+$("pageTitle").textContent="Till opening";
+appMessage("");$("authWrap").classList.add("hidden");$("app").classList.remove("hidden");
+await staffWorkspace();
+}
+
+const pages={
+dashboard:{title:"Dashboard",desc:"Your business overview."},
+products:{title:"Products",desc:"View the products registered for this business."},
+stock:{title:"Stock",desc:"Stock balances and stock control."},
+branches:{title:"Branch Management",desc:"View your business branches and their assigned staff."},
+cashiers:{title:"Staff Management",desc:"Create and manage Manager and Cashier accounts."},
+sales:{title:"Sales",desc:"Sales activity and transaction history."},
+till:{title:"Till Management",desc:"Review till sessions and cash declarations."},
+expenses:{title:"Expenses",desc:"Record and review business expenses."},
+reports:{title:"Reports",desc:"Business performance and financial reports."},
+subscription:{title:"Subscription",desc:"Your POS subscription and access status."},
+settings:{title:"Business Settings",desc:"Business profile and receipt details."}
+};
+$("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b)showPage(b.dataset.page);});
+$("managerReviewBtn").onclick=async()=>{if(currentStaffId&&currentRole==="manager"){managerReviewOpen=!managerReviewOpen;if(managerReviewOpen){$("managerReviewBtn").textContent="Back to till";await managerTillReviewPage();}else{$("managerReviewBtn").textContent="Till review";await staffWorkspace();}}};
+async function showPage(page){
+if(currentStaffId){appMessage("Staff use the till workspace opened after staff sign-in.");return;}
+if(!pages[page])return;
+document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+$("pageTitle").textContent=pages[page].title;appMessage("Loading…");
+$("pageContent").innerHTML='<section class="panel"><p>'+esc(pages[page].desc)+'</p></section>';
+if(page==="dashboard")await dashboardPage();
+else if(page==="products")await productsPage();
+else if(page==="cashiers")await cashiersPage();
+else if(page==="stock")await stockPage();
+ else if(page==="branches")await branchesPage();
+else if(page==="sales")await salesPage();
+else if(page==="till")await tillManagementPage();
+else if(page==="expenses")await expensesPage();
+else if(page==="reports")await reportsPage();
+else if(page==="subscription")await subscriptionPage();
+else if(page==="settings")await settingsPage();
+appMessage("");
+}
+async function dashboardPage(){
+const [p,s,b,accessResult]=await Promise.all([
+client.from("products").select("id",{count:"exact",head:true}).eq("business_id",currentBusinessId).eq("is_active",true),
+client.from("staff").select("id",{count:"exact",head:true}).eq("business_id",currentBusinessId).eq("is_active",true),
+client.from("branches").select("id",{count:"exact",head:true}).eq("business_id",currentBusinessId).eq("is_active",true),
+client.rpc("get_business_pos_access",{p_business_id:currentBusinessId})
+]);
+const errs=[p.error,s.error,b.error].filter(Boolean);
+let accessBanner='';
+if(accessResult.error){
+  accessBanner='<section class="account-status neutral" role="status"><strong>Account status could not be confirmed</strong>Please refresh the dashboard. If this continues, contact the administrator for assistance.</section>';
+}else{
+  const access=accessResult.data||{};
+  const status=String(access.status||'').toLowerCase();
+  if(access.allowed===true && status==='grace_period'){
+    accessBanner='<section class="account-status warning" role="status"><strong>PAYMENT REMINDER — GRACE PERIOD</strong>Your subscription payment is due. Please arrange payment before the grace period ends to avoid interruption to your shop access.</section>';
+  }else if(access.allowed===true){
+    accessBanner='<section class="account-status active" role="status"><strong>SHOP ACCOUNT ACTIVE</strong>Your shop account is active. You can continue using Little by Little. Thank you for being with us.</section>';
+  }else if(status==='suspended' && access.source==='admin'){
+    accessBanner='<section class="account-status inactive" role="status"><strong>SHOP ACCOUNT SUSPENDED</strong>Your shop account has been temporarily suspended. Please contact the administrator for assistance.'+(access.reason?'<br><span>Reason: '+esc(access.reason)+'</span>':'')+'</section>';
+  }else if(['expired','cancelled','pending','no_subscription'].includes(status) || access.allowed===false){
+    accessBanner='<section class="account-status inactive" role="status"><strong>SUBSCRIPTION PAYMENT REQUIRED</strong>Your shop does not currently have active access. Please settle any outstanding subscription payment or contact the administrator for assistance.</section>';
+  }else{
+    accessBanner='<section class="account-status neutral" role="status"><strong>ACCOUNT STATUS UNAVAILABLE</strong>Please contact the administrator for assistance.</section>';
+  }
+}
+$("pageContent").innerHTML=accessBanner+`<div class="grid">
+<div class="metric"><small>Active products</small><strong>${p.error?"—":p.count??0}</strong></div>
+<div class="metric"><small>Active staff / cashiers</small><strong>${s.error?"—":s.count??0}</strong></div>
+<div class="metric"><small>Active branches</small><strong>${b.error?"—":b.count??0}</strong></div>
+</div><section class="panel"><h3>Welcome to your Owner Dashboard</h3><p>This is the first dashboard version. Use the menu to view products and staff. Sales, reports and stock tools will be added in stages after each part is tested.</p></section>`;
+if(errs.length)appMessage("Some dashboard figures could not be loaded. Check your access or database policies.");
+}
+async function productsPage(){
+const [pr,branchResult]=await Promise.all([
+client.from("products").select("id,name,description,barcode,sku,base_unit_name,cost_price,selling_price,reorder_level,track_stock,is_active,purchase_pack_name,units_per_purchase_pack").eq("business_id",currentBusinessId).order("name").limit(200),
+client.from("branches").select("id,name").eq("business_id",currentBusinessId).eq("is_active",true).order("name").limit(100)
+]);
+if(pr.error){$("pageContent").innerHTML='<section class="panel"><p>Products could not be loaded: '+esc(pr.error.message)+'</p></section>';return;}
+if(branchResult.error){$("pageContent").innerHTML='<section class="panel"><p>Branches could not be loaded: '+esc(branchResult.error.message)+'</p></section>';return;}
+const products=pr.data||[],branches=branchResult.data||[];
+const branchOptions=branches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("");
+const rows=products.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.description||"—")}</td><td>${esc(x.barcode||x.sku||"—")}</td><td>${esc(x.purchase_pack_name||"—")} (${Number(x.units_per_purchase_pack||1)} per pack)</td><td>${Number(x.cost_price||0).toFixed(2)}</td><td>${Number(x.selling_price||0).toFixed(2)}</td><td>${x.is_active?'<span class="pill">Active</span>':'Inactive'}</td><td><button class="btn secondary edit-product" data-id="${esc(x.id)}" style="padding:7px 10px">Edit</button></td></tr>`).join("");
+$("pageContent").innerHTML=`
+<section class="panel" style="margin-bottom:16px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3>Product management</h3><p>${products.length} product(s) loaded</p></div><button class="btn" id="addProductBtn">Add product</button></div>
+<div id="productFormWrap" class="hidden" style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
+<h3 id="productFormTitle">Add a product</h3><input type="hidden" id="productId">
+<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<div><label for="prodName">Product name *</label><input id="prodName" placeholder="e.g. Coca-Cola 500ml"></div>\n <div><label for="prodDescription">Description</label><input id="prodDescription" placeholder="Product details or short description"></div>
+<div><label for="prodBarcode">Barcode</label><input id="prodBarcode" placeholder="Scan or type barcode"></div>
+<div><label for="prodSku">SKU</label><input id="prodSku" placeholder="Optional stock code"></div>
+<input id="prodUnit" type="hidden" value="unit">
+<div><label for="prodCost">Cost price (SZL)</label><input id="prodCost" type="number" min="0" step="0.01" value="0"></div>
+<div><label for="prodSell">Selling price (SZL) *</label><input id="prodSell" type="number" min="0" step="0.01" value="0"></div>
+<div><label for="prodReorder">Reorder level</label><input id="prodReorder" type="number" min="0" step="1" value="0"></div>
+<div><label for="prodPackName">Purchase package name</label><input id="prodPackName" placeholder="e.g. carton, box, crate"></div>
+<div><label for="prodPackUnits">Individual units per package</label><input id="prodPackUnits" type="number" min="1" step="1" value="1"></div>
+</div>
+<div id="openingStockSection" style="margin-top:14px;padding:14px;background:#F3F6FA;border-radius:10px">
+<h3>Opening stock</h3><p class="status">Enter the quantity you are loading into the store. You can enter individual units or packages.</p>
+<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<div><label for="prodOpeningBranch">Branch *</label><select id="prodOpeningBranch" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose branch</option>${branchOptions}</select></div>
+<div><label for="prodOpeningMode">Quantity entered as</label><select id="prodOpeningMode" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="units">Individual units</option><option value="packs">Packages</option></select></div>
+<div><label for="prodOpeningQty">Opening quantity</label><input id="prodOpeningQty" type="number" min="0" step="1" value="0"></div>
+<div><label>Stock to be recorded</label><div id="prodOpeningPreview" class="note">0 individual units</div></div>
+</div></div>
+<label style="display:flex;align-items:center;gap:9px"><input id="prodTrack" type="checkbox" checked style="width:auto"> Track stock for this product</label>
+<label style="display:flex;align-items:center;gap:9px"><input id="prodActive" type="checkbox" checked style="width:auto"> Product is active</label>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="btn" id="saveProductBtn">Save product</button><button class="btn secondary" id="cancelProductBtn">Cancel</button></div><p id="productFormMsg" class="status"></p>
+</div></section>
+<section class="panel"><h3>Products</h3><div class="table-wrap"><table><thead><tr><th>Product</th><th>Description</th><th>Barcode / SKU</th><th>Purchase pack</th><th>Cost</th><th>Selling price</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">No products have been added yet. Use Add product to create the first one.</td></tr>'}</tbody></table></div></section>`;
+const wrap=$("productFormWrap"),msg=$("productFormMsg");
+function openingUnits(){const q=Number($("prodOpeningQty").value)||0,per=Math.max(1,Number($("prodPackUnits").value)||1);return Math.round(q*($("prodOpeningMode").value==="packs"?per:1));}
+function updateOpeningPreview(){const q=Number($("prodOpeningQty").value)||0,per=Math.max(1,Number($("prodPackUnits").value)||1),units=openingUnits();$("prodOpeningPreview").textContent=$("prodOpeningMode").value==="packs"?`${q} package(s) × ${per} = ${units} individual units`:`${units} individual units`;}
+$("prodOpeningQty").oninput=updateOpeningPreview;$("prodOpeningMode").onchange=updateOpeningPreview;$("prodPackUnits").oninput=updateOpeningPreview;
+function resetForm(){$("productId").value="";$("productFormTitle").textContent="Add a product";$("prodName").value="";$("prodDescription").value="";$("prodBarcode").value="";$("prodSku").value="";$("prodUnit").value="bottle";$("prodCost").value="0";$("prodSell").value="0";$("prodReorder").value="0";$("prodPackName").value="";$("prodPackUnits").value="1";$("prodOpeningBranch").value="";$("prodOpeningMode").value="units";$("prodOpeningQty").value="0";$("openingStockSection").classList.remove("hidden");$("prodTrack").checked=true;$("prodActive").checked=true;msg.textContent="";$("saveProductBtn").textContent="Save product";updateOpeningPreview();}
+$("addProductBtn").onclick=()=>{resetForm();wrap.classList.remove("hidden");$("prodName").focus();};$("cancelProductBtn").onclick=()=>wrap.classList.add("hidden");
+$("saveProductBtn").onclick=async()=>{
+const name=$("prodName").value.trim(),unit=$("prodUnit").value.trim(),cost=Number($("prodCost").value),sell=Number($("prodSell").value),reorder=Number($("prodReorder").value),packUnits=Number($("prodPackUnits").value),packName=$("prodPackName").value.trim(),opening=openingUnits(),branchId=$("prodOpeningBranch").value;
+if(!name||!unit){msg.textContent="Enter a product name and base unit.";return;}if([cost,sell,reorder].some(v=>!Number.isFinite(v)||v<0)||!Number.isInteger(packUnits)||packUnits<1){msg.textContent="Enter valid prices, reorder level and units per package.";return;}if(packUnits>1&&!packName){msg.textContent="Enter a package name, such as carton or box.";return;}if(opening>0&&(!branchId||!$("prodTrack").checked)){msg.textContent="Choose a branch and enable stock tracking to record opening stock.";return;}if(!Number.isSafeInteger(opening)){msg.textContent="Opening stock quantity is too large.";return;}
+const payload={business_id:currentBusinessId,name,description:$("prodDescription").value.trim()||null,category_id:null,barcode:$("prodBarcode").value.trim()||null,sku:$("prodSku").value.trim()||null,base_unit_name:unit,cost_price:cost,selling_price:sell,reorder_level:reorder,purchase_pack_name:packName||null,units_per_purchase_pack:packUnits,track_stock:$("prodTrack").checked,is_active:$("prodActive").checked,updated_at:new Date().toISOString()};const id=$("productId").value;$("saveProductBtn").disabled=true;msg.textContent="Saving product…";
+let saved;if(id){saved=await client.from("products").update(payload).eq("id",id).eq("business_id",currentBusinessId).select("id").single();}else{saved=await client.from("products").insert(payload).select("id").single();}
+if(saved.error){$("saveProductBtn").disabled=false;msg.textContent="Could not save product: "+saved.error.message;return;}
+if(!id&&opening>0){msg.textContent="Product saved. Recording opening stock…";const movement={business_id:currentBusinessId,branch_id:branchId,product_id:saved.data.id,movement_type:"opening_stock",quantity_change:opening,unit_cost:cost,reference:null,reason:"Opening stock",recorded_by:currentUser?.id||null};const stockSave=await client.from("stock_movements").insert(movement);if(stockSave.error){$("saveProductBtn").disabled=false;$("productId").value=saved.data.id;$("productFormTitle").textContent="Product saved — edit details";$("openingStockSection").classList.add("hidden");$("saveProductBtn").textContent="Save changes";msg.textContent="Product saved, but opening stock was NOT recorded: "+stockSave.error.message+". Use the Stock page to record the opening quantity; do not add this product again.";return;}}
+$("saveProductBtn").disabled=false;wrap.classList.add("hidden");await productsPage();appMessage(id?"Product updated.":opening>0?"Product and opening stock saved.":"Product added.");};
+document.querySelectorAll(".edit-product").forEach(btn=>btn.onclick=()=>{const x=products.find(p=>p.id===btn.dataset.id);if(!x)return;$("productId").value=x.id;$("productFormTitle").textContent="Edit product";$("prodName").value=x.name||"";$("prodDescription").value=x.description||"";$("prodBarcode").value=x.barcode||"";$("prodSku").value=x.sku||"";$("prodUnit").value=x.base_unit_name||"bottle";$("prodCost").value=x.cost_price??0;$("prodSell").value=x.selling_price??0;$("prodReorder").value=x.reorder_level??0;$("prodPackName").value=x.purchase_pack_name||"";$("prodPackUnits").value=x.units_per_purchase_pack??1;$("openingStockSection").classList.add("hidden");$("prodTrack").checked=!!x.track_stock;$("prodActive").checked=!!x.is_active;$("saveProductBtn").textContent="Save changes";msg.textContent="";wrap.classList.remove("hidden");$("prodName").focus();});
+}
+
+async function branchesPage(){
+  const [branchResult,staffResult,tillResult]=await Promise.all([
+    client.from("branches").select("id,name,code,physical_address,phone,email,is_active,created_at").eq("business_id",currentBusinessId).order("created_at",{ascending:true}).limit(200),
+    client.from("staff").select("id,full_name,staff_code,staff_role,branch_id,is_active").eq("business_id",currentBusinessId).order("full_name").limit(500),
+    client.from("tills").select("id,till_code,till_name,branch_id,is_active").eq("business_id",currentBusinessId).order("till_code").limit(500)
+  ]);
+  const failed=[branchResult,staffResult,tillResult].find(x=>x.error);
+  if(failed){$("pageContent").innerHTML='<section class="panel"><h3>Branch information unavailable</h3><p>'+esc(failed.error.message)+'</p></section>';return;}
+  const branches=branchResult.data||[],staff=staffResult.data||[],tills=tillResult.data||[];
+  const rows=branches.map(b=>{
+    const people=staff.filter(s=>s.branch_id===b.id), branchTills=tills.filter(t=>t.branch_id===b.id);
+    const managers=people.filter(s=>s.staff_role==="manager"&&s.is_active).map(s=>s.full_name).join(", ")||"None assigned";
+    const cashiers=people.filter(s=>s.staff_role==="cashier"&&s.is_active).length;
+    return '<tr><td><strong>'+esc(b.name)+'</strong><br><small>'+esc(b.code||"No code")+'</small></td><td>'+esc(b.physical_address||"—")+'<br>'+esc(b.phone||"")+'</td><td>'+esc(managers)+'</td><td>'+cashiers+'</td><td>'+branchTills.filter(t=>t.is_active).length+'</td><td><span class="pill">'+(b.is_active?"Active":"Deactivated")+'</span></td><td>'+new Date(b.created_at).toLocaleDateString()+'</td></tr>';
+  }).join("");
+  $("pageContent").innerHTML=`
+    <section class="panel"><h3>Branches</h3><p>Branch records are shared with the Windows POS. Staff and tills are shown under the branch they are currently assigned to.</p>
+    <div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Branch</th><th>Contact</th><th>Managers</th><th>Cashiers</th><th>Active tills</th><th>Status</th><th>Created</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">No branches found.</td></tr>'}</tbody></table></div></section>
+    <section class="panel" style="margin-top:16px"><h3>Branch management actions</h3><p>Creating, editing, assigning staff and deactivating branches will be enabled after database access rules are tightened and verified. This prevents a Manager from bypassing the Owner-only branch rule through direct database requests.</p>
+    <p style="margin-top:10px"><strong>Current branches:</strong> ${branches.length} · <strong>Active:</strong> ${branches.filter(b=>b.is_active).length} · <strong>Deactivated:</strong> ${branches.filter(b=>!b.is_active).length}</p></section>`;
+}
+
+async function cashiersPage(){
+  if(!currentBusinessId || !currentUser || !["owner","admin"].includes(currentRole)){
+    $("pageContent").innerHTML='<section class="panel"><h3>Access restricted</h3><p>Only the business owner or administrator can manage staff.</p></section>';
+    return;
+  }
+
+  const {data,error}=await client.from("staff")
+    .select("id,full_name,staff_code,staff_role,branch_id,can_use_pos,is_active,auth_user_id,can_process_refunds,created_at")
+    .eq("business_id",currentBusinessId)
+    .order("full_name").limit(100);
+
+  if(error){
+    $("pageContent").innerHTML='<section class="panel"><h3>Staff could not be loaded</h3><p>'+esc(error.message)+'</p></section>';
+    return;
+  }
+
+  const staff=data||[];
+  const branchResult=await client.from("branches")
+    .select("id,name,code,is_active").eq("business_id",currentBusinessId)
+    .order("name").limit(200);
+  if(branchResult.error){
+    $("pageContent").innerHTML='<section class="panel"><h3>Branch assignments unavailable</h3><p>'+esc(branchResult.error.message)+'</p></section>';
+    return;
+  }
+  const branches=branchResult.data||[];
+  const branchById=new Map(branches.map(b=>[b.id,b]));
+  const assignmentHistoryResult=await client.from("staff_activity_log")
+    .select("id,staff_id,action_key,description,details,recorded_by,occurred_at,branch_id")
+    .eq("business_id",currentBusinessId)
+    .in("action_key",["staff.branch_assigned","staff.branch_changed","staff.branch_unassigned"])
+    .order("occurred_at",{ascending:false}).limit(100);
+  const assignmentHistory=assignmentHistoryResult.error?[]:(assignmentHistoryResult.data||[]);
+  const activeCount=staff.filter(x=>x.is_active).length;
+  const inactiveCount=staff.length-activeCount;
+  const noLoginCount=staff.filter(x=>!x.auth_user_id).length;
+
+  const logAction=async(staffId,actionKey,description,details={})=>{
+    const {error:logError}=await client.from("staff_activity_log").insert({
+      business_id:currentBusinessId,
+      staff_id:staffId||null,
+      action_key:actionKey,
+      description,
+      details,
+      recorded_by:currentUser?.id||null
+    });
+    if(logError) console.warn("Staff activity log could not be saved:",logError.message);
+  };
+
+  const createLogin=async(staffId,pin,button,messageElement)=>{
+    if(button) button.disabled=true;
+    if(messageElement) messageElement.textContent="Creating secure login…";
+    const {data:loginData,error:loginError}=await client.functions.invoke("create-cashier-login",{
+      body:{staff_id:staffId,pin}
+    });
+    if(loginError||loginData?.error||!loginData?.success){
+      const reason=loginData?.error||loginError?.message||"The login service did not confirm success.";
+      if(messageElement) messageElement.textContent="Login was not created: "+reason+". Your staff profile is safe; you can try again with a different PIN.";
+      if(button) button.disabled=false;
+      return false;
+    }
+    await logAction(staffId,"staff_login_created","Staff login created",{});
+    return true;
+  };
+
+  const rows=staff.map(x=>`
+    <tr>
+      <td><strong>${esc(x.full_name)}</strong></td>
+      <td>${esc(x.staff_code)}</td>
+      <td>${esc(x.staff_role)}</td>
+      <td>${esc(branchById.get(x.branch_id)?.name||"Not assigned")}</td>
+      <td>${x.auth_user_id?'<span class="pill">Login ready</span>':'<span class="pill">No login</span>'}</td>
+      <td>${x.is_active?'<span class="pill">Active</span>':'<span class="pill">Inactive</span>'}</td>
+      <td>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn secondary staff-edit" data-id="${esc(x.id)}" style="padding:8px 10px">Edit</button>
+          ${x.auth_user_id?'':`<button type="button" class="btn staff-login-setup" data-id="${esc(x.id)}" ${x.is_active?'':'disabled'} style="padding:8px 10px">${x.is_active?'Set up login':'Activate first'}</button>`}
+          <button type="button" class="btn secondary staff-toggle" data-id="${esc(x.id)}" data-active="${x.is_active}" style="padding:8px 10px">${x.is_active?'Deactivate':'Activate'}</button>
+        </div>
+      </td>
+    </tr>`).join("");
+
+  $("pageContent").innerHTML=`
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:0">
+      <div class="metric"><small>Total staff</small><strong>${staff.length}</strong></div>
+      <div class="metric"><small>Active</small><strong>${activeCount}</strong></div>
+      <div class="metric"><small>Inactive</small><strong>${inactiveCount}</strong></div>
+      <div class="metric"><small>Login setup needed</small><strong>${noLoginCount}</strong></div>
+    </div>
+
+    <section class="panel" style="margin-bottom:16px">
+      <h3>Add staff member</h3>
+      <p>Create a Manager or Cashier profile and set up their secure PIN login.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 14px;max-width:900px">
+        <div><label for="staffName">Full name *</label><input id="staffName" type="text" maxlength="120" autocomplete="off" placeholder="Enter full name"></div>
+        <div><label for="staffCode">Staff Code *</label><input id="staffCode" type="text" maxlength="30" autocapitalize="characters" autocomplete="off" placeholder="Example: STAFF002"></div>
+        <div><label for="staffRole">Role *</label><select id="staffRole" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px;font:inherit"><option value="cashier">Cashier</option><option value="manager">Manager</option></select></div>
+        <div><label for="staffPin">Four-digit PIN *</label><input id="staffPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="Enter PIN"></div>
+        <div><label for="staffPinConfirm">Confirm PIN *</label><input id="staffPinConfirm" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="Re-enter PIN"></div>
+      </div>
+      <button id="addStaffBtn" type="button" class="btn" style="margin-top:16px">Add staff and create login</button>
+      <p id="staffMessage" class="status" role="status"></p>
+    </section>
+
+    <section class="panel" id="staffLoginPanel" style="display:none;margin-bottom:16px">
+      <h3 id="staffLoginTitle">Set up staff login</h3>
+      <p>The PIN is sent securely for hashing. It is never saved in this page or shown again.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 14px;max-width:600px">
+        <div><label for="retryStaffPin">New four-digit PIN *</label><input id="retryStaffPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
+        <div><label for="retryStaffPinConfirm">Confirm PIN *</label><input id="retryStaffPinConfirm" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
+      </div>
+      <button id="retryStaffLoginBtn" type="button" class="btn" style="margin-top:14px">Create login</button>
+      <button id="cancelStaffLoginBtn" type="button" class="btn secondary" style="margin-top:14px">Cancel</button>
+      <p id="retryStaffLoginMessage" class="status" role="status"></p>
+    </section>
+
+    <section class="panel" id="staffEditPanel" style="display:none;margin-bottom:16px">
+      <h3>Edit staff details</h3>
+      <p>Staff Codes cannot be changed because they identify the login account.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 14px;max-width:600px">
+        <div><label for="editStaffName">Full name *</label><input id="editStaffName" type="text" maxlength="120"></div>
+        <div><label for="editStaffCode">Staff Code</label><input id="editStaffCode" type="text" disabled></div>
+        <div><label for="editStaffRole">Role *</label><select id="editStaffRole" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px;font:inherit"><option value="cashier">Cashier</option><option value="manager">Manager</option></select></div>
+      </div>
+      <button id="saveStaffEditBtn" type="button" class="btn" style="margin-top:14px">Save changes</button>
+      <button id="cancelStaffEditBtn" type="button" class="btn secondary" style="margin-top:14px">Cancel</button>
+      <p id="editStaffMessage" class="status" role="status"></p>
+    </section>
+
+    <section class="panel">
+      <h3>Staff members <span style="color:#78877f;font-weight:400">· first 100</span></h3>
+      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Staff Code</th><th>Role</th><th>Branch</th><th>Login</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="7" class="empty">No staff members have been added yet.</td></tr>'}</tbody></table></div>
+      <p style="margin-top:12px;font-size:13px">Staff records are retained for accountability. Deactivation blocks future staff sign-ins; staff records are not deleted.</p>
+    </section>
+
+    <section class="panel" style="margin-top:16px">
+      <h3>Branch assignment history</h3>
+      <p>Owner branch assignment changes will appear here with the person, action and time. Assignment history is read-only.</p>
+      <div class="table-wrap"><table><thead><tr><th>Staff member</th><th>Action</th><th>Branch</th><th>Date and time</th></tr></thead><tbody>
+      ${assignmentHistory.map(event=>{
+        const person=staff.find(x=>x.id===event.staff_id);
+        const branch=branchById.get(event.branch_id);
+        const details=event.details||{};
+        const branchText=details.old_branch_id&&details.new_branch_id
+          ?(branchById.get(details.old_branch_id)?.name||"Previous")+" → "+(branchById.get(details.new_branch_id)?.name||"New")
+          :branch?.name||(details.new_branch_id?"Assigned":"Unassigned");
+        return '<tr><td>'+esc(person?.full_name||details.staff_name||"Staff record")+'</td><td>'+esc(event.description||event.action_key)+'</td><td>'+esc(branchText)+'</td><td>'+new Date(event.occurred_at).toLocaleString()+'</td></tr>';
+      }).join("")||'<tr><td colspan="4" class="empty">No branch assignment changes recorded yet.</td></tr>'}
+      </tbody></table></div>
+      ${assignmentHistoryResult.error?'<p class="status">Assignment history is not available yet. The database audit trigger must be installed first.</p>':''}
+    </section>
+
+    <section class="panel" style="margin-top:16px">
+      <h3>Next security stage</h3>
+      <p>Detailed Manager and Cashier permission controls, PIN resets, staff activity history, and the separate staff sign-in screen will be connected and tested in the next stages. Creating a staff login here does not yet mean the complete staff checkout session is operational.</p>
+    </section>`;
+
+  const weakPins=new Set(["0000","1111","2222","3333","4444","5555","6666","7777","8888","9999","0123","1234","2345","3456","4567","5678","6789","9876","8765","7654","6543","5432","4321","3210"]);
+  const validatePin=(pin,confirm)=>{
+    if(!/^\d{4}$/.test(pin)) return "PIN must contain exactly four digits.";
+    if(pin!==confirm) return "The PIN entries do not match.";
+    if(weakPins.has(pin)) return "Choose a less predictable four-digit PIN.";
+    return "";
+  };
+
+  $("addStaffBtn").onclick=async()=>{
+    const name=$("staffName").value.trim();
+    const code=$("staffCode").value.trim().toUpperCase();
+    const role=$("staffRole").value;
+    const pin=$("staffPin").value;
+    const confirm=$("staffPinConfirm").value;
+    const msg=$("staffMessage");
+    if(!name||!code||!pin||!confirm){msg.textContent="Complete all required fields.";return;}
+    if(name.length<2){msg.textContent="Enter a full name with at least two characters.";return;}
+    if(!/^[A-Z0-9_-]{3,30}$/.test(code)){msg.textContent="Staff Code must be 3–30 letters, numbers, hyphens or underscores.";return;}
+    const pinError=validatePin(pin,confirm);if(pinError){msg.textContent=pinError;return;}
+    if(!["manager","cashier"].includes(role)){msg.textContent="Choose Manager or Cashier.";return;}
+
+    const btn=$("addStaffBtn");btn.disabled=true;msg.textContent="Saving staff profile…";
+    const {data:newStaff,error:insertError}=await client.from("staff").insert({
+      business_id:currentBusinessId,
+      full_name:name,
+      staff_code:code,
+      staff_role:role,
+      can_use_pos:true,
+      can_process_refunds:role==="manager",
+      is_active:true
+    }).select("id").single();
+
+    if(insertError){
+      msg.textContent=insertError.code==="23505"?"That Staff Code is already in use across Little by Little POS. Choose another.":"Could not add staff: "+insertError.message;
+      btn.disabled=false;return;
+    }
+
+    await logAction(newStaff.id,"staff_created","Staff profile created",{staff_code:code,staff_role:role});
+    const loginCreated=await createLogin(newStaff.id,pin,btn,msg);
+    $("staffPin").value="";$("staffPinConfirm").value="";
+    await cashiersPage();
+    appMessage(loginCreated?"Staff member and secure login created successfully.":"Staff profile saved. Login setup is incomplete; use Set up login in the staff list to retry.");
+  };
+
+  let selectedLoginStaffId=null;
+  $("cancelStaffLoginBtn").onclick=()=>{$("staffLoginPanel").style.display="none";selectedLoginStaffId=null;$("retryStaffPin").value="";$("retryStaffPinConfirm").value="";$("retryStaffLoginMessage").textContent="";};
+  document.querySelectorAll(".staff-login-setup").forEach(btn=>btn.onclick=()=>{
+    selectedLoginStaffId=btn.dataset.id;
+    const person=staff.find(x=>x.id===selectedLoginStaffId);
+    if(!person||!person.is_active)return;
+    $("staffLoginTitle").textContent="Set up login for "+person.full_name;
+    $("retryStaffPin").value="";$("retryStaffPinConfirm").value="";$("retryStaffLoginMessage").textContent="";
+    $("staffLoginPanel").style.display="block";$("staffLoginPanel").scrollIntoView({behavior:"smooth",block:"center"});
+  });
+  $("retryStaffLoginBtn").onclick=async()=>{
+    if(!selectedLoginStaffId){$("retryStaffLoginMessage").textContent="Select a staff member first.";return;}
+    const pin=$("retryStaffPin").value,confirm=$("retryStaffPinConfirm").value;
+    const pinError=validatePin(pin,confirm);if(pinError){$("retryStaffLoginMessage").textContent=pinError;return;}
+    const btn=$("retryStaffLoginBtn");const ok=await createLogin(selectedLoginStaffId,pin,btn,$("retryStaffLoginMessage"));
+    if(ok){await cashiersPage();appMessage("Staff login created successfully.");}
+  };
+
+  let selectedEditStaffId=null;
+  $("cancelStaffEditBtn").onclick=()=>{$("staffEditPanel").style.display="none";selectedEditStaffId=null;$("editStaffMessage").textContent="";};
+  document.querySelectorAll(".staff-edit").forEach(btn=>btn.onclick=()=>{
+    const person=staff.find(x=>x.id===btn.dataset.id);if(!person)return;
+    selectedEditStaffId=person.id;$("editStaffName").value=person.full_name||"";$("editStaffCode").value=person.staff_code||"";$("editStaffRole").value=person.staff_role==="manager"?"manager":"cashier";
+    $("editStaffMessage").textContent="";$("staffEditPanel").style.display="block";$("staffEditPanel").scrollIntoView({behavior:"smooth",block:"center"});
+  });
+  $("saveStaffEditBtn").onclick=async()=>{
+    const name=$("editStaffName").value.trim(),role=$("editStaffRole").value;
+    if(!selectedEditStaffId){$("editStaffMessage").textContent="Select a staff member first.";return;}
+    if(name.length<2){$("editStaffMessage").textContent="Enter a full name with at least two characters.";return;}
+    if(!["manager","cashier"].includes(role)){$("editStaffMessage").textContent="Choose Manager or Cashier.";return;}
+    const btn=$("saveStaffEditBtn");btn.disabled=true;$("editStaffMessage").textContent="Saving changes…";
+    const {error:updateError}=await client.from("staff").update({full_name:name,staff_role:role,can_process_refunds:role==="manager"}).eq("id",selectedEditStaffId).eq("business_id",currentBusinessId);
+    btn.disabled=false;
+    if(updateError){$("editStaffMessage").textContent="Could not update staff: "+updateError.message;return;}
+    await logAction(selectedEditStaffId,"staff_updated","Staff details updated",{staff_role:role});
+    await cashiersPage();appMessage("Staff details updated.");
+  };
+
+  document.querySelectorAll(".staff-toggle").forEach(btn=>btn.onclick=async()=>{
+    const id=btn.dataset.id,wasActive=btn.dataset.active==="true";
+    const person=staff.find(x=>x.id===id);if(!person)return;
+    if(wasActive&&!confirm("Deactivate "+person.full_name+"? They will no longer be able to sign in."))return;
+    btn.disabled=true;
+    const {error:updateError}=await client.from("staff").update({is_active:!wasActive}).eq("id",id).eq("business_id",currentBusinessId);
+    if(updateError){alert("Could not update staff status: "+updateError.message);btn.disabled=false;return;}
+    await logAction(id,wasActive?"staff_deactivated":"staff_activated",wasActive?"Staff member deactivated":"Staff member activated",{});
+    await cashiersPage();appMessage(wasActive?"Staff member deactivated.":"Staff member activated.");
+  });
+}
+
+async function stockPage(){
+  if(!currentBusinessId || !currentUser || !["owner","admin"].includes(currentRole)){
+    $("pageContent").innerHTML='<section class="panel"><h3>Access restricted</h3><p>Stock receiving is available to the business owner or administrator in this version.</p></section>';
+    return;
+  }
+
+  const [stockResult,productResult,branchResult,supplierResult,receiptResult,historyResult] = await Promise.all([
+    client.from("report_stock_levels").select("product_id,branch_id,product_name,base_unit_name,quantity_on_hand,reorder_level,is_low_stock").eq("business_id",currentBusinessId).limit(300),
+    client.from("products").select("id,name,base_unit_name,cost_price,purchase_pack_name,units_per_purchase_pack").eq("business_id",currentBusinessId).eq("is_active",true).eq("track_stock",true).order("name").limit(500),
+    client.from("branches").select("id,name").eq("business_id",currentBusinessId).eq("is_active",true).order("name").limit(100),
+    client.from("suppliers").select("id,name").eq("business_id",currentBusinessId).eq("is_active",true).order("name").limit(300),
+    client.from("goods_receipts").select("id,receipt_number,supplier_invoice_number,status,received_at,invoice_total,notes,suppliers(name),branches(name)").eq("business_id",currentBusinessId).order("created_at",{ascending:false}).limit(50),
+    client.from("stock_movements").select("id,movement_type,quantity_change,unit_cost,reason,reference,occurred_at,products(name,base_unit_name),branches(name)").eq("business_id",currentBusinessId).order("occurred_at",{ascending:false}).limit(30)
+  ]);
+
+  if(stockResult.error || productResult.error || branchResult.error || supplierResult.error || receiptResult.error){
+    const issue=stockResult.error||productResult.error||branchResult.error||supplierResult.error||receiptResult.error;
+    $("pageContent").innerHTML='<section class="panel"><h3>Stock receiving could not load</h3><p>'+esc(issue.message)+'</p><p>Please check the account permissions and try again.</p></section>';
+    return;
+  }
+
+  const stocks=stockResult.data||[], products=productResult.data||[], branches=branchResult.data||[], suppliers=supplierResult.data||[], receipts=receiptResult.data||[];
+  const money=n=>"SZL "+Number(n||0).toFixed(2);
+  const productMap=new Map(products.map(p=>[p.id,p]));
+  const supplierOptions=suppliers.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+  const branchOptions=branches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("");
+  const productOptions=products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.base_unit_name||"unit")}</option>`).join("");
+  const stockRows=stocks.map(x=>`<tr><td>${esc(x.product_name)}</td><td>${esc(x.quantity_on_hand)}</td><td>${esc(x.base_unit_name||"")}</td><td>${esc(x.reorder_level??"—")}</td><td>${x.is_low_stock?'<span style="color:#a45a18;font-weight:700">Low stock</span>':'OK'}</td></tr>`).join("");
+  const receiptByNumber=new Map(receipts.map(r=>[String(r.receipt_number||"").trim(),r]));
+  const historyRows=(historyResult.data||[]).map(x=>{
+    const receipt=String(x.movement_type||"").toLowerCase()==="purchase"
+      ? receiptByNumber.get(String(x.reference||"").trim()) : null;
+    const unitCost=Number(x.unit_cost||0);
+    const movedQty=Math.abs(Number(x.quantity_change||0));
+    const totalCost=unitCost*movedQty;
+    return `<tr>
+      <td>${new Date(x.occurred_at).toLocaleString()}</td>
+      <td>${esc(x.products?.name||"Product")}</td>
+      <td>${esc((x.movement_type||"").replaceAll("_"," "))}</td>
+      <td>${Number(x.quantity_change)>0?"+":""}${esc(x.quantity_change)}</td>
+      <td>${esc(x.branches?.name||"—")}</td>
+      <td>${receipt?esc(receipt.suppliers?.name||"—"):"—"}</td>
+      <td>${receipt?esc(receipt.receipt_number):(x.reference?esc(x.reference):"—")}</td>
+      <td>${unitCost>0?money(unitCost):"—"}</td>
+      <td>${unitCost>0?money(totalCost):"—"}</td>
+      <td>${esc(x.reason||"—")}</td>
+    </tr>`;
+  }).join("");
+  const receiptRows=receipts.map(r=>`<tr><td>${esc(r.receipt_number)}</td><td>${esc(r.suppliers?.name||"—")}</td><td>${esc(r.branches?.name||"—")}</td><td>${new Date(r.received_at).toLocaleDateString()}</td><td>${money(r.invoice_total)}</td><td><span class="pill">${esc(r.status)}</span></td><td><button type="button" class="btn secondary view-receipt" data-id="${esc(r.id)}" style="padding:7px 10px;margin:2px">View</button>${r.status==="draft"?`<button type="button" class="btn post-receipt" data-id="${esc(r.id)}" style="padding:7px 10px;margin:2px">Post to stock</button>`:'<span class="status">Read only</span>'}</td></tr>`).join("");
+
+  const today=new Date().toISOString().slice(0,10);
+  const receiptNo="GR-"+today.replaceAll("-","")+"-"+String(Date.now()).slice(-5);
+  $("pageContent").innerHTML=`
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Receive goods</h3>
+    <p>Record supplier deliveries here. Enter quantities in cartons or the product's configured purchase pack. The system converts them into individual stock units when the receipt is posted.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px">
+      <div><label for="grSupplier">Supplier *</label><select id="grSupplier" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose supplier</option>${supplierOptions}</select><div style="display:flex;gap:6px;margin-top:7px"><input id="grNewSupplier" placeholder="Add new supplier name" maxlength="120" style="padding:9px"><button type="button" class="btn secondary" id="grAddSupplier" style="padding:8px 10px;white-space:nowrap">Add</button></div></div>
+      <div><label for="grBranch">Branch receiving stock *</label><select id="grBranch" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose branch</option>${branchOptions}</select></div>
+      <div><label for="grNumber">Receipt number *</label><input id="grNumber" value="${esc(receiptNo)}" maxlength="60"></div>
+      <div><label for="grDate">Date received *</label><input id="grDate" type="date" value="${today}"></div>
+      <div><label for="grInvoice">Supplier invoice number</label><input id="grInvoice" maxlength="80" placeholder="Optional"></div>
+      <div><label for="grNotes">Notes</label><input id="grNotes" maxlength="500" placeholder="Optional delivery notes"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 10px">
+      <h3 style="margin:0">Items received</h3><button type="button" class="btn secondary" id="grAddLine">Add product</button>
+    </div>
+    <div id="grLines"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><div class="metric" style="min-width:210px"><small>Receipt total</small><strong id="grTotal">SZL 0.00</strong></div></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px">
+      <button type="button" class="btn" id="grSaveDraft">Save receipt as draft</button><span id="grMessage" class="status" role="status"></span>
+    </div>
+    <p class="status">Saving a draft does not change stock. Posting is a separate action and cannot be repeated or edited afterwards.</p>
+  </section>
+
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Goods receipts</h3>
+    <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Supplier</th><th>Branch</th><th>Date</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody>${receiptRows||'<tr><td colspan="7" class="empty">No goods receipts have been recorded yet.</td></tr>'}</tbody></table></div>
+  </section>
+  ${currentRole==="owner"?`<section class="panel" style="margin-bottom:16px">
+    <h3>Stock adjustment</h3>
+    <p>Record a controlled stock increase or decrease. Every posted adjustment is permanently recorded in Stock History.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-top:10px">
+      <div><label for="adjBranch">Branch *</label><select id="adjBranch" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose branch</option>${branchOptions}</select></div>
+      <div><label for="adjProduct">Product *</label><select id="adjProduct" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose product</option>${productOptions}</select></div>
+      <div><label for="adjDirection">Adjustment type *</label><select id="adjDirection" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="decrease">Decrease stock</option><option value="increase">Increase stock</option></select></div>
+      <div><label for="adjQuantity">Quantity in individual units *</label><input id="adjQuantity" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter quantity"></div>
+      <div><label for="adjReason">Reason *</label><input id="adjReason" maxlength="250" placeholder="e.g. Damaged, expired, stock count correction"></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px">
+      <button type="button" class="btn" id="saveStockAdjustment">Post adjustment</button><span id="adjMessage" class="status" role="status"></span>
+    </div>
+    <p class="status">Only the business owner can post adjustments. Posted adjustments cannot be edited or deleted. Decreases cannot take stock below zero.</p>
+  </section>`:""}
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Stock levels</h3>
+    <div class="table-wrap"><table><thead><tr><th>Product</th><th>On hand</th><th>Reorder at</th><th>Alert</th></tr></thead><tbody>${stockRows||'<tr><td colspan="5" class="empty">No stock records available yet.</td></tr>'}</tbody></table></div>
+  </section>
+  <section class="panel">
+    <h3>Recent stock history</h3>${historyResult.error?`<p class="status">History could not be loaded: ${esc(historyResult.error.message)}</p>`:""}
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Movement</th><th>Quantity</th><th>Branch</th><th>Supplier</th><th>Receipt / Reference</th><th>Unit cost</th><th>Total cost</th><th>Reason</th></tr></thead><tbody>${historyRows||'<tr><td colspan="10" class="empty">No stock movements recorded yet.</td></tr>'}</tbody></table></div>
+  </section>`;
+
+  // If the business has only one branch, select it automatically.
+  // This avoids leaving the required branch field on its placeholder option.
+  if(branches.length===1){
+    $("grBranch").value=branches[0].id;
+    if($("adjBranch")) $("adjBranch").value=branches[0].id;
+  }
+
+  // Stock adjustments are owner-only in the interface and enforced again by the database RPC.
+  if(currentRole==="owner" && $("saveStockAdjustment")){
+    $("saveStockAdjustment").onclick=async()=>{
+      const btn=$("saveStockAdjustment"),msg=$("adjMessage");
+      const branchId=$("adjBranch").value,productId=$("adjProduct").value;
+      const direction=$("adjDirection").value,quantity=Number($("adjQuantity").value);
+      const reason=$("adjReason").value.trim();
+      if(!branchId||!productId||!direction||!Number.isSafeInteger(quantity)||quantity<=0||reason.length<3){
+        msg.textContent="Choose a branch and product, enter a whole-number quantity greater than zero, and provide a reason of at least 3 characters.";
+        return;
+      }
+      const product=productMap.get(productId);
+      const action=direction==="decrease"?"decrease":"increase";
+      const question=`${action==="decrease"?"Decrease":"Increase"} ${product?.name||"this product"} by ${quantity} ${product?.base_unit_name||"units"}? This will be permanently recorded in Stock History.`;
+      if(!confirm(question))return;
+      btn.disabled=true;btn.textContent="Posting…";msg.textContent="Saving stock adjustment…";
+      try{
+        const {data,error}=await client.rpc("record_stock_adjustment",{
+          p_business_id:currentBusinessId,
+          p_branch_id:branchId,
+          p_product_id:productId,
+          p_direction:direction,
+          p_quantity:quantity,
+          p_reason:reason
+        });
+        if(error)throw error;
+        if(!data?.success)throw new Error("The server did not confirm the adjustment.");
+        await stockPage();
+        appMessage(`Stock adjustment posted. ${product?.name||"Product"}: ${Number(data.previous_quantity)} → ${Number(data.new_quantity)} ${product?.base_unit_name||"units"}.`);
+      }catch(error){
+        msg.textContent="Adjustment was not posted: "+(error?.message||"Please try again.");
+        btn.disabled=false;btn.textContent="Post adjustment";
+      }
+    };
+  }
+
+  let lineSequence=0;
+  const lines=$("grLines");
+  const getLineData=el=>{
+    const row=el.closest(".gr-line");
+    const p=productMap.get(row?.querySelector(".gr-product")?.value);
+    return {row,p,quantity:Number(row?.querySelector(".gr-quantity")?.value||0),cost:Number(row?.querySelector(".gr-cost")?.value||0)};
+  };
+  const addLine=()=>{
+    const id=++lineSequence;
+    const row=document.createElement("div");
+    row.className="gr-line panel";
+    row.style.cssText="padding:12px;margin:10px 0;background:#f8fafc";
+    row.innerHTML=`
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:end">
+        <div style="grid-column:span 2"><label>Product *</label><select class="gr-product" style="width:100%;padding:11px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose product</option>${productOptions}</select></div>
+        <div><label class="gr-qty-label">Quantity *</label><input class="gr-quantity" type="number" min="1" step="1" placeholder="Cartons / units"></div>
+        <div><label class="gr-cost-label">Cost per pack (SZL) *</label><input class="gr-cost" type="number" min="0" step="0.01" placeholder="0.00"></div>
+        <div><label>Individual units added</label><div class="note gr-conversion">Choose a product</div></div>
+        <div><label>Line total</label><div class="note gr-line-total">SZL 0.00</div></div>
+      </div>
+      <button type="button" class="btn secondary gr-remove" style="margin-top:10px;padding:7px 10px">Remove item</button>`;
+    row.dataset.lineId=String(id);
+    lines.appendChild(row);
+    if(products.length===1){row.querySelector(".gr-product").value=products[0].id;}
+    syncLine(row);
+  };
+  const updateReceiptTotal=()=>{
+    let total=0;
+    lines.querySelectorAll(".gr-line").forEach(row=>{const d=getLineData(row);total+=d.quantity*d.cost;});
+    $("grTotal").textContent=money(total);
+  };
+  const syncLine=row=>{
+    const d=getLineData(row),p=d.p;
+    const unit=p?.base_unit_name||"unit",pack=p?.purchase_pack_name||unit,per=p?.purchase_pack_name?Math.max(1,Number(p?.units_per_purchase_pack)||1):1;
+    row.querySelector(".gr-qty-label").textContent=`Quantity (${pack}) *`;
+    row.querySelector(".gr-cost-label").textContent=`Cost per ${pack} (SZL) *`;
+    row.querySelector(".gr-conversion").textContent=p?`${d.quantity||0} ${pack} × ${per} = ${(d.quantity||0)*per} ${unit}(s)`:"Choose a product";
+    row.querySelector(".gr-line-total").textContent=money(d.quantity*d.cost);
+    updateReceiptTotal();
+  };
+  $("grAddLine").onclick=addLine;
+  lines.addEventListener("input",e=>{const row=e.target.closest(".gr-line");if(row)syncLine(row);});
+  lines.addEventListener("change",e=>{const row=e.target.closest(".gr-line");if(row){if(e.target.classList.contains("gr-product")){const p=productMap.get(e.target.value);row.querySelector(".gr-cost").value=p?Number(p.cost_price||0)*(p.purchase_pack_name?Math.max(1,Number(p.units_per_purchase_pack)||1):1):"";}syncLine(row);}});
+  lines.addEventListener("click",e=>{const btn=e.target.closest(".gr-remove");if(btn){btn.closest(".gr-line").remove();updateReceiptTotal();}});
+  if(products.length)addLine();
+
+  // Supplier creation: this handler was missing from the previous screen.
+  $("grAddSupplier").onclick=async()=>{
+    const input=$("grNewSupplier");
+    const name=input.value.trim();
+    const select=$("grSupplier");
+    const msg=$("grMessage");
+    const addBtn=$("grAddSupplier");
+    if(!name){
+      msg.textContent="Enter a supplier name first.";
+      input.focus();
+      return;
+    }
+    addBtn.disabled=true;
+    msg.textContent="Adding supplier…";
+    try{
+      const {data:existing,error:lookupError}=await client.from("suppliers")
+        .select("id,name")
+        .eq("business_id",currentBusinessId)
+        .ilike("name",name)
+        .eq("is_active",true)
+        .limit(1)
+        .maybeSingle();
+      if(lookupError) throw lookupError;
+      let supplier=existing;
+      if(!supplier){
+        const {data,error}=await client.from("suppliers")
+          .insert({business_id:currentBusinessId,name,is_active:true})
+          .select("id,name")
+          .single();
+        if(error) throw error;
+        supplier=data;
+      }
+      if(!Array.from(select.options).some(option=>option.value===supplier.id)){
+        const option=document.createElement("option");
+        option.value=supplier.id;
+        option.textContent=supplier.name;
+        select.appendChild(option);
+      }
+      select.value=supplier.id;
+      input.value="";
+      msg.textContent="Supplier "+supplier.name+" is saved and selected.";
+    }catch(error){
+      msg.textContent="Supplier could not be added: "+(error?.message||"Please try again.");
+    }finally{
+      addBtn.disabled=false;
+    }
+  };
+  $("grSupplier").addEventListener("change",()=>{
+    const msg=$("grMessage");
+    if(msg.textContent.startsWith("Choose a supplier")) msg.textContent="";
+  });
+
+  $("grSaveDraft").onclick=async()=>{
+    const msg=$("grMessage"),btn=$("grSaveDraft");
+    const supplierId=$("grSupplier").value,branchId=$("grBranch").value,number=$("grNumber").value.trim(),date=$("grDate").value;
+    const receiptLines=Array.from(lines.querySelectorAll(".gr-line")).map(row=>getLineData(row));
+    const missing=[];
+    if(!supplierId)missing.push("supplier");
+    if(!branchId)missing.push("branch");
+    if(!number)missing.push("receipt number");
+    if(!date)missing.push("date");
+    if(missing.length){msg.textContent="Please complete: "+missing.join(", ")+".";return;}
+    if(!receiptLines.length||receiptLines.some(x=>!x.p||!Number.isSafeInteger(x.quantity)||x.quantity<=0||!Number.isFinite(x.cost)||x.cost<0)){msg.textContent="Add at least one valid product line. Quantities must be whole numbers and costs cannot be negative.";return;}
+    const invoiceTotal=receiptLines.reduce((sum,x)=>sum+x.quantity*x.cost,0);
+    btn.disabled=true;msg.textContent="Saving draft receipt…";
+    const header={business_id:currentBusinessId,branch_id:branchId,supplier_id:supplierId,receipt_number:number,supplier_invoice_number:$("grInvoice").value.trim()||null,status:"draft",received_at:new Date(date+"T12:00:00").toISOString(),invoice_total:invoiceTotal,notes:$("grNotes").value.trim()||null};
+    const {data:receipt,error:headerError}=await client.from("goods_receipts").insert(header).select("id").single();
+    if(headerError){msg.textContent="Draft could not be saved: "+headerError.message;btn.disabled=false;return;}
+    const itemPayload=receiptLines.map(x=>{
+      const pack=Math.max(1,Number(x.p.units_per_purchase_pack)||1);
+      return {business_id:currentBusinessId,goods_receipt_id:receipt.id,product_id:x.p.id,product_unit_id:null,quantity_received:x.quantity,base_quantity_received:x.quantity*pack,unit_cost:x.cost};
+    });
+    const {error:itemError}=await client.from("goods_receipt_items").insert(itemPayload);
+    if(itemError){
+      const {error:cleanupError}=await client.from("goods_receipts").delete().eq("id",receipt.id).eq("business_id",currentBusinessId);
+      msg.textContent="Receipt header was saved, but its items could not be saved: "+itemError.message+(cleanupError? " The empty draft could not be cleaned up; contact support with receipt "+number+".":" The empty draft was safely removed. You can correct the issue and try again.");
+      btn.disabled=false;return;
+    }
+    msg.textContent="Draft receipt "+number+" saved. Stock has not changed yet.";
+    await stockPage();
+    appMessage("Draft goods receipt saved. Post it when the delivery details have been checked.");
+  };
+
+  document.querySelectorAll(".view-receipt").forEach(btn=>btn.onclick=async()=>{
+    const id=btn.dataset.id;
+    const receipt=receipts.find(r=>r.id===id);
+    if(!receipt)return;
+    btn.disabled=true;
+    try{
+      const {data:items,error}=await client.from("goods_receipt_items")
+        .select("quantity_received,base_quantity_received,unit_cost,products(name,base_unit_name,purchase_pack_name,units_per_purchase_pack)")
+        .eq("goods_receipt_id",id)
+        .eq("business_id",currentBusinessId);
+      if(error)throw error;
+      const lines=(items||[]).map(item=>{
+        const product=item.products?.name||"Product";
+        const qty=Number(item.quantity_received||0);
+        const cost=Number(item.unit_cost||0);
+        const pack=item.products?.purchase_pack_name||item.products?.base_unit_name||"unit";
+        const baseQty=Number(item.base_quantity_received||qty);
+        return `${product}: ${qty} ${pack} × SZL ${cost.toFixed(2)} = SZL ${(qty*cost).toFixed(2)} (stock units: ${baseQty})`;
+      });
+      const details=[
+        `Receipt: ${receipt.receipt_number}`,
+        `Supplier: ${receipt.suppliers?.name||"—"}`,
+        `Branch: ${receipt.branches?.name||"—"}`,
+        `Date: ${new Date(receipt.received_at).toLocaleDateString()}`,
+        `Status: ${receipt.status}`,
+        `Total: ${money(receipt.invoice_total)}`,
+        "",
+        "Items:",
+        ...(lines.length?lines:["No receipt items found."]),
+        "",
+        receipt.status==="draft"?"This is a draft. Stock has not changed.":"This receipt has already been posted."
+      ].join("\\n");
+      alert(details);
+    }catch(error){
+      alert("Could not open receipt details: "+(error?.message||"Please try again."));
+    }finally{
+      btn.disabled=false;
+    }
+  });
+
+  document.querySelectorAll(".post-receipt").forEach(btn=>btn.onclick=async()=>{
+    const id=btn.dataset.id;
+    const receipt=receipts.find(r=>r.id===id);
+    if(!receipt||receipt.status!=="draft")return;
+    if(!confirm("Post receipt "+receipt.receipt_number+"? This will add stock and lock the receipt against further editing."))return;
+    btn.disabled=true;btn.textContent="Posting…";
+    const {data,error}=await client.rpc("post_goods_receipt",{p_business_id:currentBusinessId,p_receipt_id:id});
+    if(error||!data?.success){
+      alert("Receipt was not posted: "+(data?.error||error?.message||"The server did not confirm posting."));
+      btn.disabled=false;btn.textContent="Post to stock";return;
+    }
+    await stockPage();
+    appMessage(`Receipt ${data.receipt_number||receipt.receipt_number} posted. ${Number(data.stock_base_units_added||0)} individual stock units added.`);
+  });
+}
+
+const CASH_DENOMINATIONS = [
+  {key:"200",id:"200",label:"E200 notes"},
+  {key:"100",id:"100",label:"E100 notes"},
+  {key:"50",id:"50",label:"E50 notes"},
+  {key:"20",id:"20",label:"E20 notes"},
+  {key:"10",id:"10",label:"E10 notes"},
+  {key:"5",id:"5",label:"E5 coins"},
+  {key:"2",id:"2",label:"E2 coins"},
+  {key:"1",id:"1",label:"E1 coins"},
+  {key:"0.50",id:"050",label:"50 cents"},
+  {key:"0.20",id:"020",label:"20 cents"},
+  {key:"0.10",id:"010",label:"10 cents"},
+  {key:"0.05",id:"005",label:"5 cents"}
+];
+function cashCountMarkup(prefix){
+  return `<div class="cash-count-list">${CASH_DENOMINATIONS.map(d=>`<div class="cash-denom-row"><label for="${prefix}_${d.id}">${d.label}</label><input id="${prefix}_${d.id}" type="number" min="0" step="1" value="0" inputmode="numeric"><strong id="${prefix}_line_${d.id}">SZL 0.00</strong></div>`).join("")}</div><div class="cash-count-total"><span>Total counted</span><strong id="${prefix}_total">SZL 0.00</strong></div>`;
+}
+function readCashCount(prefix){
+  const result={};
+  CASH_DENOMINATIONS.forEach(d=>{result[d.key]=Math.max(0,Math.floor(Number($(prefix+"_"+d.id)?.value||0)));});
+  return result;
+}
+function cashCountAmount(counts){
+  return Math.round(Object.entries(counts).reduce((sum,[denom,qty])=>sum+Number(denom)*Number(qty||0),0)*100)/100;
+}
+function bindCashCount(prefix,currency){
+  const render=()=>{
+    const counts=readCashCount(prefix);
+    CASH_DENOMINATIONS.forEach(d=>{
+      const line=$(prefix+"_line_"+d.id);
+      if(line)line.textContent=currency+" "+(Number(d.key)*counts[d.key]).toFixed(2);
+    });
+    const total=$(prefix+"_total");
+    if(total)total.textContent=currency+" "+cashCountAmount(counts).toFixed(2);
+  };
+  CASH_DENOMINATIONS.forEach(d=>{
+    const input=$(prefix+"_"+d.id);
+    if(input)input.addEventListener("input",render);
+  });
+  render();
+}
+
+async function staffWorkspace(){
+  const currencyResult=await client.from("businesses").select("currency_code,timezone").eq("id",currentBusinessId).maybeSingle();
+  const currency=currencyResult.data?.currency_code||"SZL";
+  const timezone=currencyResult.data?.timezone||"Africa/Mbabane";
+  const {data:shifts,error:shiftError}=await client.from("cashier_shifts")
+    .select("id,till_session_id,status,started_at,ended_at,staff_code_entered")
+    .eq("business_id",currentBusinessId).eq("staff_id",currentStaffId)
+    .order("started_at",{ascending:false}).limit(30);
+  if(shiftError){$("pageTitle").textContent="Till access";$("pageContent").innerHTML=`<section class="panel"><h3>Could not load your till history</h3><p>${esc(shiftError.message)}</p></section>`;return;}
+  const shiftRows=shifts||[];
+  const sessionIds=[...new Set(shiftRows.map(x=>x.till_session_id).filter(Boolean))];
+  let sessions=[];
+  if(sessionIds.length){
+    const sr=await client.from("till_sessions")
+      .select("id,till_id,branch_id,status,opened_at,closed_at,opening_float,expected_cash,counted_cash,closing_declaration_status,auto_closed_at")
+      .eq("business_id",currentBusinessId).in("id",sessionIds);
+    if(sr.error){$("pageTitle").textContent="Till access";$("pageContent").innerHTML=`<section class="panel"><h3>Could not load till sessions</h3><p>${esc(sr.error.message)}</p></section>`;return;}
+    sessions=sr.data||[];
+  }
+  const sessionById=new Map(sessions.map(x=>[x.id,x]));
+  const pendingShift=shiftRows.find(x=>sessionById.get(x.till_session_id)?.closing_declaration_status==="pending");
+  if(pendingShift){
+    const session=sessionById.get(pendingShift.till_session_id);
+    $("pageTitle").textContent="Closing cash declaration";
+    $("pageContent").innerHTML=`<style>.cash-count-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cash-denom-row{display:grid;grid-template-columns:1.2fr .8fr 1fr;gap:8px;align-items:center;padding:8px;background:#f7f9fc;border-radius:8px}.cash-denom-row label{margin:0;font-size:13px}.cash-denom-row input{padding:9px;min-width:0}.cash-denom-row strong{font-size:12px;text-align:right}.cash-count-total{display:flex;justify-content:space-between;align-items:center;margin:14px 0;padding:14px;background:#eef3f8;border-radius:9px;font-weight:700}.cash-count-total strong{font-size:22px}@media(max-width:650px){.cash-count-list{grid-template-columns:1fr}.cash-denom-row{grid-template-columns:1.1fr .8fr 1fr}}</style>
+      <section class="panel"><h3>${session?.auto_closed_at?"Business day closed automatically":"Till session closed"}</h3><p>${session?.auto_closed_at?"Your till session was automatically closed at ":"You closed your till session at "}${esc(session?.closed_at?new Date(session.closed_at).toLocaleString():"the recorded closing time")}. New sales are stopped. Count the physical cash remaining in the till below. This is a blind count: the expected amount will only be shown after you submit.</p>
+      <p class="pos-mini">Till: ${esc(session?.id||"")} · Opening float: ${currency} ${Number(session?.opening_float||0).toFixed(2)}</p>
+      <h3 style="margin-top:18px">Declare closing cash</h3>${cashCountMarkup("closingCash")}
+      <label for="closingCashNotes">Explanation (optional)</label><textarea id="closingCashNotes" class="pos-field" rows="3" placeholder="Explain any unusual cash difference, if applicable"></textarea>
+      <button class="btn full" id="submitClosingCash">Submit closing declaration</button><p id="closingCashMessage" class="status"></p></section>`;
+    bindCashCount("closingCash",currency);
+    $("submitClosingCash").onclick=async()=>{
+      const btn=$("submitClosingCash"),msg=$("closingCashMessage");
+      btn.disabled=true;msg.textContent="Submitting cash declaration…";
+      const {data,error}=await client.rpc("submit_till_cash_count",{
+        p_business_id:currentBusinessId,p_till_session_id:session.id,
+        p_closing_cash_count:readCashCount("closingCash"),p_notes:$("closingCashNotes").value.trim()||null
+      });
+      btn.disabled=false;
+      if(error){msg.textContent="Declaration not submitted: "+error.message;return;}
+      const variance=Number(data.variance||0),label=variance===0?"Till balanced":(variance<0?"Cash shortage":"Cash surplus");
+      const color=variance===0?"#166534":"#9a3412";
+      $("pageContent").innerHTML=`<section class="panel"><h3>Closing declaration submitted</h3><p><strong>Reconciliation:</strong> ${esc(data.reconciliation_number||"")}</p><p><strong>Expected cash:</strong> ${currency} ${Number(data.expected_cash||0).toFixed(2)}</p><p><strong>Actual cash counted:</strong> ${currency} ${Number(data.counted_cash||0).toFixed(2)}</p><p style="font-size:20px;font-weight:800;color:${color}">${label}: ${currency} ${Math.abs(variance).toFixed(2)}</p><p>Your shift is closed for today. Your declaration has been saved for owner/manager review.</p></section>`;
+    };
+    return;
+  }
+
+  const activeShift=shiftRows.find(x=>x.status==="open");
+  if(activeShift){
+    const session=sessionById.get(activeShift.till_session_id);
+    if(session?.status==="open"){
+      await salesPage();
+      return;
+    }
+  }
+
+  const today=new Intl.DateTimeFormat("en-CA",{timeZone:timezone}).format(new Date());
+  const workedToday=shiftRows.find(x=>new Intl.DateTimeFormat("en-CA",{timeZone:timezone}).format(new Date(x.started_at))===today);
+  if(workedToday && currentRole!=="manager"){
+    $("pageTitle").textContent="Shift completed";
+    $("pageContent").innerHTML='<section class="panel"><h3>Your shift is closed for today</h3><p>You have already worked your one shift for this business day. You cannot open another till shift today. Sign out and return on the next business day.</p></section>';
+    return;
+  }
+
+  const tillResult=await client.from("tills").select("id,till_code,till_name,branch_id").eq("business_id",currentBusinessId).eq("is_active",true).order("till_code");
+  if(tillResult.error){$("pageTitle").textContent="Till opening";$("pageContent").innerHTML=`<section class="panel"><h3>Could not load available tills</h3><p>${esc(tillResult.error.message)}</p></section>`;return;}
+  const tills=tillResult.data||[];
+  if(!tills.length){$("pageTitle").textContent="Till opening";$("pageContent").innerHTML='<section class="panel"><h3>No active till is available</h3><p>Please ask the business owner to create or activate a till for your branch.</p></section>';return;}
+  $("pageTitle").textContent="Open till";
+  $("pageContent").innerHTML=`<style>.cash-count-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cash-denom-row{display:grid;grid-template-columns:1.2fr .8fr 1fr;gap:8px;align-items:center;padding:8px;background:#f7f9fc;border-radius:8px}.cash-denom-row label{margin:0;font-size:13px}.cash-denom-row input{padding:9px;min-width:0}.cash-denom-row strong{font-size:12px;text-align:right}.cash-count-total{display:flex;justify-content:space-between;align-items:center;margin:14px 0;padding:14px;background:#eef3f8;border-radius:9px;font-weight:700}.cash-count-total strong{font-size:22px}@media(max-width:650px){.cash-count-list{grid-template-columns:1fr}.cash-denom-row{grid-template-columns:1.1fr .8fr 1fr}}</style>
+    <section class="panel"><h3>Opening cash declaration</h3><p>Before making any sales, count the notes and coins physically present in the till. Enter the quantity of each denomination. This amount becomes your opening float.</p>
+    <label for="openTillSelect">Select till</label><select class="pos-field" id="openTillSelect">${tills.map(t=>`<option value="${esc(t.id)}">${esc(t.till_name)} (${esc(t.till_code)})</option>`).join("")}</select>
+    ${cashCountMarkup("openingCash")}
+    <button class="btn full" id="openTillButton">Confirm opening cash and start shift</button><p id="openingCashMessage" class="status"></p></section>`;
+  bindCashCount("openingCash",currency);
+  $("openTillButton").onclick=async()=>{
+    const btn=$("openTillButton"),msg=$("openingCashMessage");
+    btn.disabled=true;msg.textContent="Opening till and recording cash declaration…";
+    const {data,error}=await client.rpc("open_till_session",{
+      p_business_id:currentBusinessId,p_till_id:$("openTillSelect").value,
+      p_opening_cash_count:readCashCount("openingCash")
+    });
+    btn.disabled=false;
+    if(error){msg.textContent="Till was not opened: "+error.message;return;}
+    msg.textContent="Till opened. Opening cash: "+currency+" "+Number(data.opening_cash||0).toFixed(2)+". Loading checkout…";
+    await staffWorkspace();
+  };
+}
+
+async function salesPage(){
+  const {data:session,error:sessionError}=await client.from("till_sessions")
+    .select("id,till_id,branch_id,opening_float,opened_at")
+    .eq("business_id",currentBusinessId).eq("status","open")
+    .order("opened_at",{ascending:false}).limit(1).maybeSingle();
+  if(sessionError||!session){
+    $("pageContent").innerHTML='<section class="panel"><h3>Checkout is not ready</h3><p>No open till session was found. Open a till session before taking sales.</p></section>';return;
+  }
+  const stockQuery=currentStaffId?Promise.resolve({data:[],error:null}):client.from("report_stock_levels").select("product_id,quantity_on_hand").eq("business_id",currentBusinessId).eq("branch_id",session.branch_id).limit(500);
+  const [tillResult,shiftResult,deviceResult,productResult,unitResult,businessResult,salesResult,stockResult]=await Promise.all([
+    client.from("tills").select("id,till_code,till_name,branch_id").eq("id",session.till_id).eq("business_id",currentBusinessId).maybeSingle(),
+    client.from("cashier_shifts").select("id,staff_id,staff_code_entered").eq("till_session_id",session.id).eq("business_id",currentBusinessId).eq("status","open").limit(1).maybeSingle(),
+    client.from("pos_devices").select("id,device_name").eq("business_id",currentBusinessId).eq("branch_id",session.branch_id).eq("device_status","active").limit(1).maybeSingle(),
+    client.from("products").select("id,name,description,barcode,sku,base_unit_name,cost_price,selling_price,track_stock,is_active").eq("business_id",currentBusinessId).eq("is_active",true).order("name").limit(500),
+    client.from("product_units").select("id,product_id,unit_name,base_unit_quantity,selling_price,barcode,is_default").eq("business_id",currentBusinessId).order("unit_name").limit(1000),
+    client.from("businesses").select("name,trading_name,physical_address,phone,email,currency_code,tax_enabled,tax_label,tax_rate").eq("id",currentBusinessId).maybeSingle(),
+    client.from("sales").select("id,sale_number,status,grand_total,subtotal,discount_total,bottle_deposit_total,tax_total,sold_at,customer_name").eq("business_id",currentBusinessId).order("sold_at",{ascending:false}).limit(10),
+    stockQuery
+  ]);
+  if(!tillResult.data||!shiftResult.data||productResult.error||unitResult.error){
+    $("pageContent").innerHTML='<section class="panel"><h3>Checkout setup needs attention</h3><p>'+esc(tillResult.error?.message||shiftResult.error?.message||productResult.error?.message||unitResult.error?.message||"An active till or cashier shift is missing.")+'</p></section>';return;
+  }
+  const till=tillResult.data,shift=shiftResult.data,device=deviceResult.data;
+  const staffResult=await client.from("staff").select("full_name,staff_code").eq("id",shift.staff_id).eq("business_id",currentBusinessId).maybeSingle();
+  const cashier=staffResult.data?.full_name||"Active cashier";
+  const products=productResult.data||[],units=unitResult.data||[],business=businessResult.data||{},stockLevels=stockResult.data||[];
+  if(!products.length){
+    $("pageContent").innerHTML='<section class="panel"><h3>No active products</h3><p>Add an active product before making a sale.</p></section>';return;
+  }
+  const currency=business.currency_code||"SZL";
+  const unitsFor=id=>units.filter(u=>u.product_id===id);
+  let cart=[];
+  let payments=[{payment_method:"cash",amount:"",reference_number:""}];
+  let lastReceipt=null;
+  const money=n=>currency+" "+Number(n||0).toFixed(2);
+  const productOptions=`<option value="">Choose a product</option>`+products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.barcode||p.sku||p.base_unit_name||"")}</option>`).join("");
+  const historyRows=(salesResult.data||[]).map(s=>`<tr><td>${esc(s.sale_number)}</td><td>${new Date(s.sold_at).toLocaleString()}</td><td>${esc(s.customer_name||"Walk-in")}</td><td>${money(s.grand_total)}</td><td>${esc(s.status)}</td></tr>`).join("");
+  $("pageContent").innerHTML=`
+  <style>
+  .pos-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr);gap:16px}
+  .pos-field{width:100%;padding:12px;border:1px solid #cbd2d9;border-radius:9px;background:#fff}
+  .pos-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .pos-total{font-size:24px;font-weight:800;color:#174b3b}
+  .pos-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .pos-mini{font-size:12px;color:#68756f}
+  .pos-payment{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;padding:10px;background:#f7f9f8;border-radius:9px}
+  .pos-payment input,.pos-payment select{min-width:0;width:100%;padding:10px;border:1px solid #cbd2d9;border-radius:8px;background:white}
+  .pos-receipt{border:1px dashed #89958f;padding:16px;margin-top:14px;background:#fff}
+  @media(max-width:850px){.pos-layout{grid-template-columns:1fr}}
+  @media(max-width:480px){.pos-row{grid-template-columns:1fr}.pos-payment{grid-template-columns:1fr}}
+  .receipt-settings{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  .receipt-settings>div{min-width:150px;flex:1}
+  .receipt-settings label{display:block;font-size:13px;margin-bottom:5px}
+  .receipt-settings select,.receipt-settings input{width:100%;padding:9px;border:1px solid #cbd2d9;border-radius:8px;background:#fff}
+  #receiptPreview.receipt-template-classic{font-family:Arial,sans-serif}
+  #receiptPreview.receipt-template-compact{font-family:Arial,sans-serif;font-size:12px;line-height:1.2;padding:8px}
+  #receiptPreview.receipt-template-minimal{font-family:monospace;font-size:12px;line-height:1.25;border:0;padding:8px}
+  #receiptPreview.receipt-template-bold{font-family:Arial,sans-serif;border:2px solid #222;padding:12px}
+  #receiptPreview.receipt-template-elegant{font-family:Georgia,serif;padding:14px;border:1px solid #555}
+  @media print{
+    @page{margin:2mm}
+    html,body{width:var(--receipt-paper-width,58mm)!important;margin:0!important;padding:0!important;background:#fff!important}
+    body.printing-receipt *{visibility:hidden!important}
+    body.printing-receipt #receiptPreview,
+    body.printing-receipt #receiptPreview *{visibility:visible!important}
+    body.printing-receipt #receiptPreview{
+      display:block!important;position:absolute!important;left:0!important;top:0!important;
+      width:calc(var(--receipt-paper-width,58mm) - 4mm)!important;
+      max-width:calc(var(--receipt-paper-width,58mm) - 4mm)!important;
+      margin:0!important;padding:2mm!important;box-sizing:border-box!important;
+      border:0!important;border-radius:0!important;box-shadow:none!important;
+      background:#fff!important;color:#000!important;font-size:10px!important;line-height:1.3!important;
+      overflow-wrap:anywhere!important;
+    }
+    body.printing-receipt #receiptPreview h1,
+    body.printing-receipt #receiptPreview h2,
+    body.printing-receipt #receiptPreview h3{font-size:12px!important;margin:2px 0!important}
+    body.printing-receipt #receiptPreview table{width:100%!important;border-collapse:collapse!important;font-size:9px!important}
+    body.printing-receipt #receiptPreview th,
+    body.printing-receipt #receiptPreview td{padding:2px 1px!important;word-break:break-word!important}
+    body.printing-receipt #receiptPreview button{display:none!important}
+  }
+  </style>
+  <section class="panel" style="margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div><h3>Point of Sale · Checkout</h3><p>${esc(till.till_name)} (${esc(till.till_code)}) · ${esc(cashier)} · ${esc(currency)}</p></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="pill">Till session open</span><button class="btn secondary" id="closeTillButton" type="button">Close Till</button></div>
+    </div>
+    <p class="pos-mini">Branch ID is linked to the active till. ${device?"Approved device: "+esc(device.device_name):"No approved device is linked; checkout can still use the active till session."}</p>
+  </section>
+  <div class="pos-layout">
+    <div>
+      <section class="panel" style="margin-bottom:16px">
+        <h3>Add products</h3>
+        <label for="posSearch">Scan barcode or search product</label>
+        <input class="pos-field" id="posSearch" placeholder="Scan barcode, SKU or type product name">
+        <button class="btn secondary" id="posCameraScan" type="button" style="margin-top:9px">Scan with Android camera</button>
+        <div id="posCameraPanel" class="panel hidden" style="margin-top:10px;padding:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <strong>Barcode camera scanner</strong>
+            <button class="btn secondary" id="posCameraClose" type="button" style="padding:7px 10px">Close camera</button>
+          </div>
+          <video id="posCameraVideo" playsinline muted style="display:block;width:100%;max-height:300px;object-fit:contain;background:#101827;border-radius:8px;margin-top:8px"></video>
+          <p id="posCameraStatus" class="status">Allow camera access and point the back camera at a product barcode.</p>
+        </div>
+        <label for="posProduct">Product</label>
+        <select class="pos-field" id="posProduct">${productOptions}</select>
+        <label for="posQuantity">Quantity</label>
+        <input class="pos-field" id="posQuantity" type="number" min="1" step="1" value="1">
+        <div id="posProductDetails" class="note" style="margin-top:8px">Scan or enter a registered barcode to display product details and price.</div>
+        <button class="btn" id="posAddItem" style="margin-top:12px">Add to sale</button>
+        <p id="posAddMessage" class="status"></p>
+      </section>
+    </div>
+    <div>
+      <section class="panel" style="margin-bottom:16px">
+        <h3>Current sale</h3>
+        <div class="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead><tbody id="posCartRows"><tr><td colspan="5" class="empty">No products added yet.</td></tr></tbody></table></div>
+        <div style="display:flex;justify-content:space-between;margin-top:14px"><span>Subtotal</span><strong id="posSubtotal">${money(0)}</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-top:8px"><span>${esc(business.tax_label||"Tax")} ${business.tax_enabled?"("+Number(business.tax_rate||0)+"%)":"(disabled)"}</span><strong id="posTax">${money(0)}</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><span>Total due</span><strong class="pos-total" id="posGrand">${money(0)}</strong></div>
+      </section>
+      <section class="panel">
+        <h3>Payment</h3>
+        <div id="posPayments"></div>
+        <div class="pos-actions"><button class="btn secondary" id="posAddPayment">Add split payment</button></div>
+        <div style="display:flex;justify-content:space-between;margin-top:14px"><span>Payment tendered</span><strong id="posTendered">${money(0)}</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Balance / change</span><strong id="posBalance">${money(0)}</strong></div>
+        <button class="btn full" id="posCompleteSale" style="width:100%;margin-top:16px">Complete sale</button>
+        <p id="posCheckoutMessage" class="status"></p>
+      </section>
+    </div>
+  </div>
+  <section class="panel" id="receiptSettings" style="margin-top:16px">
+    <h3>Receipt printing settings</h3>
+    <p class="muted">Choose your paper width and receipt design. These settings are saved on this device.</p>
+    <div class="receipt-settings">
+      <div><label for="receiptPaperSize">Paper size</label><select id="receiptPaperSize">
+        <option value="58">58mm thermal</option><option value="80">80mm thermal</option><option value="custom">Custom width</option>
+      </select></div>
+      <div id="receiptCustomWidthWrap" style="display:none"><label for="receiptCustomWidth">Custom width (mm)</label><input id="receiptCustomWidth" type="number" min="40" max="120" step="1" value="58"></div>
+      <div><label for="receiptTemplate">Receipt template</label><select id="receiptTemplate">
+        <option value="classic">Template 1 – Classic</option>
+        <option value="compact">Template 2 – Compact</option>
+        <option value="minimal">Template 3 – Minimal</option>
+        <option value="bold">Template 4 – Bold</option>
+        <option value="elegant">Template 5 – Elegant</option>
+      </select></div>
+    </div>
+    <p id="receiptSettingsMessage" class="status">Settings are saved automatically on this device.</p>
+  </section>
+  <section class="panel" id="receiptPreview" style="margin-top:16px;display:none"></section>
+  <section class="panel" style="margin-top:16px">
+    <h3>Recent sales</h3>
+    <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead><tbody>${historyRows||'<tr><td colspan="5" class="empty">No completed sales yet.</td></tr>'}</tbody></table></div>
+  </section>`;
+  const receipt=$("receiptPreview");
+  const paperChoice=$("receiptPaperSize"),customWrap=$("receiptCustomWidthWrap"),customWidth=$("receiptCustomWidth"),templateChoice=$("receiptTemplate");
+  let savedReceiptSettings={paper:"58",custom:"58",template:"classic"};
+  try{savedReceiptSettings={...savedReceiptSettings,...JSON.parse(localStorage.getItem("lbl_receipt_settings")||"{}")};}catch(e){}
+  paperChoice.value=savedReceiptSettings.paper||"58";customWidth.value=savedReceiptSettings.custom||"58";templateChoice.value=savedReceiptSettings.template||"classic";
+  function applyReceiptSettings(){
+    customWrap.style.display=paperChoice.value==="custom"?"block":"none";
+    const width=paperChoice.value==="custom"?Math.max(40,Math.min(120,Number(customWidth.value)||58)):Number(paperChoice.value);
+    localStorage.setItem("lbl_receipt_settings",JSON.stringify({paper:paperChoice.value,custom:String(width),template:templateChoice.value}));
+    receipt.className="panel receipt-template-"+templateChoice.value;
+    $("receiptSettingsMessage").textContent=`Saved: ${width}mm paper · Template ${["classic","compact","minimal","bold","elegant"].indexOf(templateChoice.value)+1}.`;
+  }
+  paperChoice.onchange=applyReceiptSettings;customWidth.onchange=applyReceiptSettings;templateChoice.onchange=applyReceiptSettings;applyReceiptSettings();
+  const productSelect=$("posProduct");
+  function selectedProduct(){return products.find(p=>p.id===productSelect.value);}
+  function refreshUnits(){
+    const p=selectedProduct();
+    if(!p){
+      $("posProductDetails").textContent="Choose or scan a product to display its details and price.";
+      return;
+    }
+    updateUnitInfo();
+  }
+  function selectedUnit(){return null;}
+  function unitPrice(p,u){return Number(p.selling_price||0);}
+  function updateUnitInfo(){
+    const p=selectedProduct();
+    if(!p){
+      $("posProductDetails").textContent="Choose or scan a product to display its details and price.";
+      return;
+    }
+    const price=unitPrice(p,null);
+    const stock=stockLevels.find(x=>x.product_id===p.id);
+    $("posProductDetails").innerHTML=`<strong>${esc(p.name)}</strong>${p.description?`<br>${esc(p.description)}`:""}<br>Barcode: ${esc(p.barcode||"Not registered")}<br><strong>Selling price: ${money(price)}</strong>${p.track_stock&&!currentStaffId?`<br>Available at this branch: ${stock?esc(stock.quantity_on_hand):"0"}`:""}`;
+  }
+  productSelect.onchange=refreshUnits;refreshUnits();
+  function lookupScannedProduct(rawValue){
+    const q=String(rawValue||"").trim().toLowerCase();if(!q)return false;
+    $("posSearch").value=String(rawValue).trim();
+    const p=products.find(x=>(x.barcode||"").trim().toLowerCase()===q||(x.sku||"").trim().toLowerCase()===q||x.name.toLowerCase().includes(q)||(x.description||"").toLowerCase().includes(q));
+    if(p){productSelect.value=p.id;refreshUnits();$("posQuantity").focus();$("posAddMessage").textContent="Product selected: "+p.name;return true;}
+    $("posAddMessage").textContent="Barcode not registered. Add this barcode to the product first.";return false;
+  }
+  $("posSearch").addEventListener("keydown",e=>{
+    if(e.key!=="Enter")return;e.preventDefault();lookupScannedProduct($("posSearch").value);
+  });
+  // Automatically select a product when a complete barcode or SKU is typed or pasted.
+  // Exact matching avoids selecting the wrong product while the cashier is still typing.
+  $("posSearch").addEventListener("input",()=>{
+    const q=String($("posSearch").value||"").trim().toLowerCase();
+    if(!q)return;
+    const match=products.find(x=>
+      (x.barcode||"").trim().toLowerCase()===q ||
+      (x.sku||"").trim().toLowerCase()===q
+    );
+    if(match){
+      productSelect.value=match.id;
+      refreshUnits();
+      $("posAddMessage").textContent="Product selected: "+match.name;
+    }
+  });
+
+  let cameraControls=null;
+  const cameraPanel=$("posCameraPanel"),cameraVideo=$("posCameraVideo"),cameraStatus=$("posCameraStatus");
+  async function stopBarcodeCamera(){
+    try{if(cameraControls){cameraControls.stop();cameraControls=null;}}catch(e){}
+    try{if(cameraVideo.srcObject){cameraVideo.srcObject.getTracks().forEach(t=>t.stop());cameraVideo.srcObject=null;}}catch(e){}
+    cameraPanel.classList.add("hidden");
+  }
+  $("posCameraClose").onclick=stopBarcodeCamera;
+  $("posCameraScan").onclick=async()=>{
+    cameraPanel.classList.remove("hidden");
+    cameraStatus.textContent="Starting camera…";
+    if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia){
+      cameraStatus.textContent="Camera scanning requires the secure HTTPS site and browser camera permission. Open the POS using its https:// address.";
+      return;
+    }
+    if(!window.ZXingBrowser?.BrowserMultiFormatReader){
+      cameraStatus.textContent="The barcode scanner could not load. Check your internet connection and try again.";
+      return;
+    }
+    try{
+      const reader=new ZXingBrowser.BrowserMultiFormatReader();
+      const devices=await ZXingBrowser.BrowserCodeReader.listVideoInputDevices();
+      const backCamera=devices.find(d=>/back|rear|environment/i.test(d.label));
+      const deviceId=backCamera?.deviceId||devices[devices.length-1]?.deviceId;
+      cameraStatus.textContent="Camera ready. Point it steadily at the barcode.";
+      cameraControls=await reader.decodeFromVideoDevice(deviceId,cameraVideo,(result,error)=>{
+        if(result){
+          const code=result.getText();
+          stopBarcodeCamera();
+          const found=lookupScannedProduct(code);
+          if(found)$("posAddMessage").textContent="Barcode scanned: "+code+" · "+selectedProduct().name;
+        }
+      });
+    }catch(err){
+      cameraStatus.textContent="Could not start the camera: "+(err?.message||"Check browser permission and ensure no other app is using the camera.");
+    }
+  };
+  function totals(){
+    const subtotal=cart.reduce((a,x)=>a+x.quantity*x.unit_price,0);
+    const discount=0,tax=business.tax_enabled?Math.round(Math.max(subtotal-discount,0)*Number(business.tax_rate||0))/100:0;
+    const grand=Math.round((subtotal-discount+tax)*100)/100;
+    return {subtotal,tax,grand};
+  }
+  function renderCart(){
+    $("posCartRows").innerHTML=cart.length?cart.map((x,i)=>`<tr><td>${esc(x.product_name)}</td><td>${x.quantity}</td><td>${money(x.unit_price)}</td><td>${money(x.quantity*x.unit_price)}</td><td><button class="btn secondary" data-remove="${i}" style="padding:6px 9px">Remove</button></td></tr>`).join(""):'<tr><td colspan="5" class="empty">No products added yet.</td></tr>';
+    $("posCartRows").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);renderCart();});
+    const t=totals();$("posSubtotal").textContent=money(t.subtotal);$("posTax").textContent=money(t.tax);$("posGrand").textContent=money(t.grand);
+    renderPaymentSummary();
+  }
+  const closeTillButton=$("closeTillButton");
+  if(closeTillButton)closeTillButton.onclick=async()=>{
+    if(!window.confirm("Close this till now? New sales will stop, and you will be asked to count the physical cash by denomination."))return;
+    closeTillButton.disabled=true;
+    closeTillButton.textContent="Closing till…";
+    const {data,error}=await client.rpc("close_till_session",{
+      p_business_id:currentBusinessId,
+      p_till_session_id:session.id
+    });
+    if(error){
+      closeTillButton.disabled=false;
+      closeTillButton.textContent="Close Till";
+      alert("Till was not closed: "+error.message);
+      return;
+    }
+    await staffWorkspace();
+  };
+  function renderPayments(){
+    $("posPayments").innerHTML=payments.map((p,i)=>`<div class="pos-payment">
+      <div><label>Method</label><select data-method="${i}"><option value="cash" ${p.payment_method==="cash"?"selected":""}>Cash</option><option value="mtn_momo" ${p.payment_method==="mtn_momo"?"selected":""}>MTN MoMo</option><option value="bank_transfer" ${p.payment_method==="bank_transfer"?"selected":""}>Bank transfer</option><option value="card" ${p.payment_method==="card"?"selected":""}>Card</option></select></div>
+      <div><label>${p.payment_method==="cash"?"Cash tendered":"Amount paid"}</label><input type="number" min="0" step="0.01" data-amount="${i}" value="${esc(p.amount)}" placeholder="0.00"></div>
+      <div style="grid-column:1/-1"><label>Reference (optional)</label><input data-reference="${i}" value="${esc(p.reference_number)}" placeholder="Transaction / receipt reference"></div>
+      ${payments.length>1?`<button class="btn secondary" data-delete-payment="${i}" style="grid-column:1/-1">Remove payment line</button>`:""}
+    </div>`).join("");
+    $("posPayments").querySelectorAll("[data-method]").forEach(el=>el.onchange=()=>{payments[Number(el.dataset.method)].payment_method=el.value;renderPayments();renderPaymentSummary();});
+    $("posPayments").querySelectorAll("[data-amount]").forEach(el=>el.oninput=()=>{payments[Number(el.dataset.amount)].amount=el.value;renderPaymentSummary();});
+    $("posPayments").querySelectorAll("[data-reference]").forEach(el=>el.oninput=()=>{payments[Number(el.dataset.reference)].reference_number=el.value;});
+    $("posPayments").querySelectorAll("[data-delete-payment]").forEach(el=>el.onclick=()=>{payments.splice(Number(el.dataset.deletePayment),1);renderPayments();renderPaymentSummary();});
+  }
+  function renderPaymentSummary(){
+    const tendered=payments.reduce((a,p)=>a+(Number(p.amount)||0),0),grand=totals().grand;
+    $("posTendered").textContent=money(tendered);
+    $("posBalance").textContent=tendered>=grand?("Change: "+money(tendered-grand)):("Due: "+money(grand-tendered));
+  }
+  $("posAddPayment").onclick=()=>{payments.push({payment_method:"mtn_momo",amount:"",reference_number:""});renderPayments();renderPaymentSummary();};
+  $("posAddItem").onclick=()=>{
+    const p=selectedProduct(),u=selectedUnit(),q=Number($("posQuantity").value);
+    if(!p||!Number.isFinite(q)||q<=0){$("posAddMessage").textContent="Choose a product and enter a quantity greater than zero.";return;}
+    const unitName=u?u.unit_name:p.base_unit_name;
+    const existing=cart.find(x=>x.product_id===p.id&&x.product_unit_id===(u?.id||null));
+    if(existing)existing.quantity=Number((existing.quantity+q).toFixed(3));
+    else cart.push({product_id:p.id,product_unit_id:u?.id||null,product_name:p.name,unit_name:unitName,quantity:q,unit_price:unitPrice(p,u),deposit_quantity:0});
+    $("posQuantity").value="1";$("posSearch").value="";$("posAddMessage").textContent=p.name+" added.";
+    if(payments.length===1&&payments[0].payment_method==="cash"&&(!payments[0].amount||Number(payments[0].amount)===0))payments[0].amount=totals().grand.toFixed(2);
+    renderCart();
+  };
+  renderPayments();renderCart();
+  $("posCompleteSale").onclick=async()=>{
+    const msg=$("posCheckoutMessage"),btn=$("posCompleteSale"),t=totals();
+    if(!cart.length){msg.textContent="Add at least one product.";return;}
+    const validPayments=payments.filter(p=>Number(p.amount)>0);
+    if(!validPayments.length){msg.textContent="Enter at least one payment amount.";return;}
+    const cash=validPayments.filter(p=>p.payment_method==="cash").reduce((a,p)=>a+Number(p.amount),0);
+    const noncash=validPayments.filter(p=>p.payment_method!=="cash").reduce((a,p)=>a+Number(p.amount),0);
+    if(noncash>t.grand+0.001||cash+noncash<t.grand-0.001){msg.textContent="Payment must cover the total. Non-cash payments cannot exceed the total.";return;}
+    if(validPayments.filter(p=>p.payment_method==="cash").length>1){msg.textContent="Use one cash payment line per sale.";return;}
+    const items=cart.map(x=>({product_id:x.product_id,product_unit_id:x.product_unit_id,quantity:x.quantity,discount:0,deposit_quantity:x.deposit_quantity}));
+    const pay=validPayments.map(p=>({payment_method:p.payment_method,amount:Number(p.amount),reference_number:p.reference_number||null}));
+    const params={p_business_id:currentBusinessId,p_branch_id:session.branch_id,p_till_session_id:session.id,p_cashier_shift_id:shift.id,p_client_transaction_id:crypto.randomUUID(),p_items:items,p_payments:pay,p_device_id:device?.id||null,p_customer_name:null,p_customer_phone:null,p_receipt_note:null};
+    btn.disabled=true;msg.textContent="Processing sale securely…";
+    const {data,error}=await client.rpc("checkout_sale",params);
+    btn.disabled=false;
+    if(error){msg.textContent="Sale was not completed: "+error.message;return;}
+    lastReceipt={data,items:cart.map(x=>({...x})),payments:validPayments.map(x=>({...x})),customer:"Walk-in customer",phone:"",date:new Date()};
+    const receipt=$("receiptPreview");receipt.style.display="block";
+    applyReceiptSettings();
+    receipt.innerHTML=`<div style="text-align:center"><h3>${esc(business.trading_name||business.name||currentBusinessName)}</h3><p>${esc(business.physical_address||"")}${business.phone?" · "+esc(business.phone):""}</p><h3>SALES RECEIPT</h3></div>
+      <p><strong>Receipt:</strong> ${esc(data.sale_number||"")}</p><p><strong>Date:</strong> ${lastReceipt.date.toLocaleString()}</p>
+      <div class="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>${lastReceipt.items.map(x=>`<tr><td>${esc(x.product_name)}</td><td>${x.quantity}</td><td>${money(x.unit_price)}</td><td>${money(x.quantity*x.unit_price)}</td></tr>`).join("")}</tbody></table></div>
+      <p><strong>Total paid:</strong> ${money(data.grand_total)}<br><strong>Change:</strong> ${money(data.change_given||0)}</p>
+      <p><strong>Payment:</strong> ${lastReceipt.payments.map(x=>esc(x.payment_method.replaceAll("_"," "))+" "+money(x.amount)).join(" · ")}</p>
+      <p style="text-align:center">Thank you for shopping with us.</p>
+      <button class="btn" id="posPrintReceipt">Print receipt</button>`;
+    $("posPrintReceipt").onclick=()=>{
+      const chosen=$("receiptPaperSize").value;
+      const width=chosen==="custom"?Math.max(40,Math.min(120,Number($("receiptCustomWidth").value)||58)):Number(chosen);
+      document.documentElement.style.setProperty("--receipt-paper-width",width+"mm");
+      let pageStyle=document.getElementById("dynamicReceiptPageStyle");
+      if(!pageStyle){pageStyle=document.createElement("style");pageStyle.id="dynamicReceiptPageStyle";document.head.appendChild(pageStyle);}
+      pageStyle.textContent=`@media print{@page{size:${width}mm auto;margin:2mm}}`;
+      document.body.classList.add("printing-receipt");
+      const cleanup=()=>document.body.classList.remove("printing-receipt");
+      window.addEventListener("afterprint",cleanup,{once:true});
+      window.print();
+    };
+    cart=[];payments=[{payment_method:"cash",amount:"",reference_number:""}];renderPayments();renderCart();
+    msg.textContent=data.already_processed?"This sale was already processed; no duplicate sale was created.":"Sale completed successfully. Stock was updated.";
+    const refreshed=await client.from("sales").select("id,sale_number,status,grand_total,subtotal,discount_total,bottle_deposit_total,tax_total,sold_at,customer_name").eq("business_id",currentBusinessId).order("sold_at",{ascending:false}).limit(10);
+    const tableBody=document.querySelector("#pageContent section.panel:last-child tbody");
+    if(refreshed.data&&tableBody)tableBody.innerHTML=refreshed.data.map(s=>`<tr><td>${esc(s.sale_number)}</td><td>${new Date(s.sold_at).toLocaleString()}</td><td>${esc(s.customer_name||"Walk-in")}</td><td>${money(s.grand_total)}</td><td>${esc(s.status)}</td></tr>`).join("");
+  };
+}
+
+
+
+async function tillManagementPage(){
+  const {data:sessions,error}=await client.from("till_sessions")
+    .select("id,till_code,branch_id,status,opened_at,closed_at,opening_float,expected_cash,counted_cash,cash_variance,closing_declaration_status,auto_closed_at")
+    .eq("business_id",currentBusinessId).order("opened_at",{ascending:false}).limit(50);
+  if(error){$("pageContent").innerHTML=`<section class="panel"><h3>Till history unavailable</h3><p>${esc(error.message)}</p></section>`;return;}
+  const rows=sessions||[];
+  if(!rows.length){$("pageContent").innerHTML='<section class="panel"><h3>No till sessions yet</h3><p>Cashier till sessions will appear here after a cashier declares opening cash.</p></section>';return;}
+  const ids=rows.map(x=>x.id);
+  const [shiftResult,branchResult,businessResult]=await Promise.all([
+    client.from("cashier_shifts").select("id,till_session_id,staff_id,status,started_at,ended_at,auto_closed").eq("business_id",currentBusinessId).in("till_session_id",ids),
+    client.from("branches").select("id,name").eq("business_id",currentBusinessId),
+    client.from("businesses").select("currency_code").eq("id",currentBusinessId).maybeSingle()
+  ]);
+  const shifts=shiftResult.data||[],staffIds=[...new Set(shifts.map(x=>x.staff_id))];
+  let staff=[];
+  if(staffIds.length){const sr=await client.from("staff").select("id,full_name,staff_code").eq("business_id",currentBusinessId).in("id",staffIds);staff=sr.data||[];}
+  const shiftBySession=new Map(shifts.map(x=>[x.till_session_id,x]));
+  const staffById=new Map(staff.map(x=>[x.id,x]));
+  const branchById=new Map((branchResult.data||[]).map(x=>[x.id,x.name]));
+  const currency=businessResult.data?.currency_code||"SZL";
+  const html=rows.map(x=>{
+    const sh=shiftBySession.get(x.id),person=sh?staffById.get(sh.staff_id):null;
+    const declaration=x.closing_declaration_status==="pending"?"Outstanding":x.closing_declaration_status==="submitted"?"Submitted":"—";
+    const variance=x.cash_variance===null||x.cash_variance===undefined?"—":currency+" "+Number(x.cash_variance).toFixed(2);
+    return `<tr><td>${esc(x.till_code)}</td><td>${esc(branchById.get(x.branch_id)||"—")}</td><td>${esc(person?.full_name||"—")}</td><td>${x.opened_at?new Date(x.opened_at).toLocaleString():"—"}</td><td>${esc(x.status)}${x.auto_closed_at?" · Auto-closed":""}</td><td>${currency} ${Number(x.opening_float||0).toFixed(2)}</td><td>${x.expected_cash===null?"—":currency+" "+Number(x.expected_cash).toFixed(2)}</td><td>${x.counted_cash===null?"—":currency+" "+Number(x.counted_cash).toFixed(2)}</td><td>${variance}</td><td>${declaration}</td></tr>`;
+  }).join("");
+  const pending=rows.filter(x=>x.closing_declaration_status==="pending").length;
+  $("pageContent").innerHTML=`<section class="panel"><h3>Till sessions and cash declarations</h3><p>${pending} closing cash declaration(s) awaiting submission. Cashier sessions close automatically at the configured business closing time when auto-close is enabled.</p><div class="table-wrap"><table><thead><tr><th>Till</th><th>Branch</th><th>Cashier</th><th>Opened</th><th>Status</th><th>Opening cash</th><th>Expected cash</th><th>Counted cash</th><th>Variance</th><th>Declaration</th></tr></thead><tbody>${html}</tbody></table></div></section>`;
+}
+
+
+async function managerTillReviewPage(){
+  if(!currentStaffId||currentRole!=="manager"){$("pageContent").innerHTML='<section class="panel"><p>This review is available to managers only.</p></section>';return;}
+  $("pageTitle").textContent="Manager till review";
+  $("pageContent").innerHTML='<section class="panel"><p>Loading till declarations for your assigned branch…</p></section>';
+  const {data:sessions,error}=await client.from("till_sessions")
+    .select("id,till_code,branch_id,status,opened_at,closed_at,opening_float,expected_cash,counted_cash,cash_variance,closing_declaration_status,auto_closed_at,closing_cash_count")
+    .eq("business_id",currentBusinessId).eq("branch_id",currentStaffBranchId)
+    .order("opened_at",{ascending:false}).limit(100);
+  if(error){$("pageContent").innerHTML=`<section class="panel"><h3>Till review unavailable</h3><p>${esc(error.message)}</p></section>`;return;}
+  const rows=sessions||[];
+  if(!rows.length){$("pageContent").innerHTML='<section class="panel"><h3>No till sessions yet</h3><p>No till sessions have been recorded for your assigned branch.</p></section>';return;}
+  const ids=rows.map(x=>x.id);
+  const [shiftResult,branchResult,businessResult,recResult]=await Promise.all([
+    client.from("cashier_shifts").select("id,till_session_id,staff_id,staff_code_entered,status,started_at,ended_at,auto_closed").eq("business_id",currentBusinessId).eq("branch_id",currentStaffBranchId).in("till_session_id",ids),
+    client.from("branches").select("id,name").eq("business_id",currentBusinessId).eq("id",currentStaffBranchId).maybeSingle(),
+    client.from("businesses").select("currency_code").eq("id",currentBusinessId).maybeSingle(),
+    client.from("cash_reconciliations").select("id,till_session_id,reconciliation_number,opening_float,cash_sales,cash_refunds,cash_expenses,cash_paid_out,cash_drops,cash_in,expected_cash,counted_cash,variance,notes,reconciled_at").eq("business_id",currentBusinessId).eq("branch_id",currentStaffBranchId).in("till_session_id",ids)
+  ]);
+  const failed=[shiftResult,branchResult,businessResult,recResult].find(x=>x.error);
+  if(failed){$("pageContent").innerHTML=`<section class="panel"><h3>Could not load review details</h3><p>${esc(failed.error.message)}</p></section>`;return;}
+  const shifts=shiftResult.data||[],recs=recResult.data||[];
+  const shiftBySession=new Map(shifts.map(x=>[x.till_session_id,x]));
+  const recBySession=new Map(recs.map(x=>[x.till_session_id,x]));
+  const currency=businessResult.data?.currency_code||"SZL",branchName=branchResult.data?.name||"Assigned branch";
+  const pending=rows.filter(x=>x.closing_declaration_status==="pending").length;
+  const submitted=rows.filter(x=>x.closing_declaration_status==="submitted").length;
+  const variances=rows.filter(x=>x.closing_declaration_status==="submitted"&&Number(x.cash_variance||0)!==0);
+  const html=rows.map(x=>{
+    const sh=shiftBySession.get(x.id),rec=recBySession.get(x.id);
+    const declaration=x.closing_declaration_status==="pending"?"Outstanding":x.closing_declaration_status==="submitted"?"Submitted":"Not due";
+    const variance=x.cash_variance===null||x.cash_variance===undefined?"—":currency+" "+Number(x.cash_variance).toFixed(2);
+    return `<tr><td>${esc(x.till_code)}</td><td>${esc(sh?.staff_code_entered||"—")}</td><td>${x.opened_at?new Date(x.opened_at).toLocaleString():"—"}</td><td>${esc(x.status)}${x.auto_closed_at?" · Auto-closed":""}</td><td>${esc(declaration)}</td><td>${x.expected_cash===null?"—":currency+" "+Number(x.expected_cash).toFixed(2)}</td><td>${x.counted_cash===null?"—":currency+" "+Number(x.counted_cash).toFixed(2)}</td><td>${variance}</td><td><button class="btn secondary manager-review-row" data-id="${esc(x.id)}" style="padding:7px 10px">Review</button></td></tr>`;
+  }).join("");
+  const sessionData=JSON.stringify(rows).replace(/</g,"\\u003c");
+  const recData=JSON.stringify(recs).replace(/</g,"\\u003c");
+  $("pageContent").innerHTML=`<div class="grid"><div class="metric"><small>Outstanding declarations</small><strong>${pending}</strong></div><div class="metric"><small>Submitted declarations</small><strong>${submitted}</strong></div><div class="metric"><small>Cash variances to review</small><strong>${variances.length}</strong></div></div>
+  <section class="panel"><h3>Till declarations · ${esc(branchName)}</h3><p>Review pending closing counts, submitted cash declarations and any difference between expected and counted cash. This view is limited to your assigned branch.</p><div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Till</th><th>Staff code</th><th>Opened</th><th>Status</th><th>Declaration</th><th>Expected cash</th><th>Counted cash</th><th>Variance</th><th>Action</th></tr></thead><tbody>${html}</tbody></table></div><div id="managerTillDetail" style="margin-top:16px"></div></section>`;
+  const sessionMap=new Map(rows.map(x=>[x.id,x]));
+  const recMap=new Map(recs.map(x=>[x.till_session_id,x]));
+  document.querySelectorAll(".manager-review-row").forEach(btn=>btn.onclick=()=>{
+    const x=sessionMap.get(btn.dataset.id),rec=recMap.get(btn.dataset.id),detail=$("managerTillDetail");
+    if(!x||!detail)return;
+    const counts=x.closing_cash_count||{};
+    const denomLabels={"200":"E200 notes","100":"E100 notes","50":"E50 notes","20":"E20 notes","10":"E10 notes","5":"E5 coins","2":"E2 coins","1":"E1 coins","0.50":"50c coins","0.20":"20c coins","0.10":"10c coins","0.05":"5c coins"};
+    const countRows=Object.entries(counts).filter(([k,v])=>Number(v)>0).map(([k,v])=>`<tr><td>${esc(denomLabels[k]||k)}</td><td>${esc(v)}</td></tr>`).join("");
+    detail.innerHTML=`<section class="panel" style="background:#F8FAFC"><h3>Declaration details · ${esc(x.till_code)}</h3><p><strong>Declaration:</strong> ${x.closing_declaration_status==="pending"?"Outstanding — physical cash count has not been submitted.":x.closing_declaration_status==="submitted"?"Submitted":"Not due"}</p><p><strong>Opening float:</strong> ${currency} ${Number(x.opening_float||0).toFixed(2)}</p><p><strong>Expected cash:</strong> ${x.expected_cash===null?"Not calculated":currency+" "+Number(x.expected_cash).toFixed(2)}</p><p><strong>Counted cash:</strong> ${x.counted_cash===null?"Not submitted":currency+" "+Number(x.counted_cash).toFixed(2)}</p><p><strong>Variance:</strong> ${x.cash_variance===null||x.cash_variance===undefined?"Not available":currency+" "+Number(x.cash_variance).toFixed(2)}</p>
+    ${countRows?`<h4>Cash denomination count</h4><div class="table-wrap"><table><thead><tr><th>Denomination</th><th>Quantity</th></tr></thead><tbody>${countRows}</tbody></table></div>`:""}
+    ${rec?`<h4 style="margin-bottom:6px">Cash reconciliation</h4><p>Cash sales: ${currency} ${Number(rec.cash_sales||0).toFixed(2)} · Refunds: ${currency} ${Number(rec.cash_refunds||0).toFixed(2)} · Cash in: ${currency} ${Number(rec.cash_in||0).toFixed(2)}</p><p>Expenses: ${currency} ${Number(rec.cash_expenses||0).toFixed(2)} · Paid out: ${currency} ${Number(rec.cash_paid_out||0).toFixed(2)} · Cash drops: ${currency} ${Number(rec.cash_drops||0).toFixed(2)}</p><p><strong>Reconciliation:</strong> ${esc(rec.reconciliation_number||"—")} · ${rec.reconciled_at?new Date(rec.reconciled_at).toLocaleString():""}</p><p><strong>Cashier's explanation:</strong> ${esc(rec.notes||"No explanation provided.")}</p>`:"<p>No submitted reconciliation record yet.</p>"}
+    </section>`;
+    detail.scrollIntoView({behavior:"smooth",block:"nearest"});
+  });
+}
+
+async function expensesPage(){
+  const [branchResult,businessResult]=await Promise.all([
+    client.from("branches").select("id,name").eq("business_id",currentBusinessId).eq("is_active",true).order("created_at",{ascending:true}).limit(1),
+    client.from("businesses").select("currency_code").eq("id",currentBusinessId).maybeSingle()
+  ]);
+  if(branchResult.error||!branchResult.data?.length){
+    $("pageContent").innerHTML='<section class="panel"><h3>Expenses unavailable</h3><p>'+esc(branchResult.error?.message||"No active branch is available for this business.")+'</p></section>';return;
+  }
+  const branch=branchResult.data[0],currency=businessResult.data?.currency_code||"SZL";
+  const money=n=>currency+" "+Number(n||0).toFixed(2);
+  const defaults=["Rent","Electricity","Water","Transport","Salaries","Repairs & maintenance","Cleaning","Other"];
+  let catResult=await client.from("expense_categories").select("id,name").eq("business_id",currentBusinessId).eq("is_active",true).order("name");
+  if(catResult.error){
+    $("pageContent").innerHTML='<section class="panel"><h3>Expense categories could not load</h3><p>'+esc(catResult.error.message)+'</p></section>';return;
+  }
+  const existing=new Set((catResult.data||[]).map(x=>x.name.toLowerCase()));
+  const missing=defaults.filter(x=>!existing.has(x.toLowerCase())).map(name=>({business_id:currentBusinessId,name}));
+  if(missing.length){
+    const added=await client.from("expense_categories").upsert(missing,{onConflict:"business_id,name",ignoreDuplicates:true});
+    if(added.error){
+      $("pageContent").innerHTML='<section class="panel"><h3>Expense categories could not be prepared</h3><p>'+esc(added.error.message)+'</p></section>';return;
+    }
+    catResult=await client.from("expense_categories").select("id,name").eq("business_id",currentBusinessId).eq("is_active",true).order("name");
+  }
+  const categories=catResult.data||[];
+  $("pageContent").innerHTML=`
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Record an expense</h3>
+    <p class="pos-mini">Record money spent by the business. Only posted expenses are included in reports.</p>
+    <form id="expenseForm">
+      <label for="expenseDescription">What was the expense for?</label>
+      <input id="expenseDescription" class="pos-field" maxlength="160" required placeholder="e.g. Shop rent for December">
+      <label for="expenseCategory">Category</label>
+      <select id="expenseCategory" class="pos-field">${categories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select>
+      <label for="expenseAmount">Amount (${esc(currency)})</label>
+      <input id="expenseAmount" class="pos-field" type="number" min="0.01" step="0.01" required placeholder="0.00">
+      <label for="expenseDate">Date paid</label>
+      <input id="expenseDate" class="pos-field" type="date" value="${new Date().toISOString().slice(0,10)}" required>
+      <label for="expensePayment">Payment method</label>
+      <select id="expensePayment" class="pos-field"><option value="cash">Cash</option><option value="mtn_momo">MTN MoMo</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option></select>
+      <label for="expensePaidTo">Paid to (optional)</label>
+      <input id="expensePaidTo" class="pos-field" maxlength="120" placeholder="Person or supplier">
+      <label for="expenseReference">Reference number (optional)</label>
+      <input id="expenseReference" class="pos-field" maxlength="120" placeholder="Transaction reference">
+      <label for="expenseNote">Notes (optional)</label>
+      <input id="expenseNote" class="pos-field" maxlength="500" placeholder="Additional details">
+      <p id="expenseMessage" class="pos-mini" role="status"></p>
+      <button class="btn" id="saveExpense" type="submit">Save expense</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h3>Expense history</h3>
+    <div class="pos-total" id="expenseHistoryTotal">${money(0)}</div>
+    <p class="pos-mini">Total of posted expenses shown below.</p>
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Expense</th><th>Category</th><th>Method</th><th>Amount</th><th>Status</th></tr></thead><tbody id="expenseRows"><tr><td colspan="6" class="empty">Loading expenses…</td></tr></tbody></table></div>
+  </section>`;
+  const loadExpenses=async()=>{
+    const result=await client.from("expenses").select("id,expense_number,description,amount,payment_method,expense_date,status,expense_categories(name)").eq("business_id",currentBusinessId).order("expense_date",{ascending:false}).limit(200);
+    if(result.error){$("expenseRows").innerHTML='<tr><td colspan="6" class="empty">'+esc(result.error.message)+'</td></tr>';return;}
+    const rows=result.data||[];
+    $("expenseHistoryTotal").textContent=money(rows.filter(x=>x.status==="posted").reduce((s,x)=>s+Number(x.amount||0),0));
+    const names={cash:"Cash",mtn_momo:"MTN MoMo",bank_transfer:"Bank transfer",card:"Card"};
+    $("expenseRows").innerHTML=rows.map(x=>`<tr><td>${new Date(x.expense_date).toLocaleDateString()}</td><td>${esc(x.description)}<div class="pos-mini">${esc(x.expense_number)}</div></td><td>${esc(x.expense_categories?.name||"—")}</td><td>${esc(names[x.payment_method]||x.payment_method)}</td><td>${money(x.amount)}</td><td>${esc(x.status)}</td></tr>`).join("")||'<tr><td colspan="6" class="empty">No expenses recorded yet.</td></tr>';
+  };
+  $("expenseForm").onsubmit=async e=>{
+    e.preventDefault();const button=$("saveExpense"),msg=$("expenseMessage");
+    const amount=Number($("expenseAmount").value),description=$("expenseDescription").value.trim(),date=$("expenseDate").value;
+    if(!description||!Number.isFinite(amount)||amount<=0||!date){msg.textContent="Enter a description, a valid amount and a date.";return;}
+    button.disabled=true;msg.textContent="Saving expense…";
+    const number="EXP-"+Date.now()+"-"+Math.random().toString(36).slice(2,7).toUpperCase();
+    const payload={business_id:currentBusinessId,branch_id:branch.id,category_id:$("expenseCategory").value||null,expense_number:number,description,amount,payment_method:$("expensePayment").value,paid_to:$("expensePaidTo").value.trim()||null,reference_number:$("expenseReference").value.trim()||null,expense_date:new Date(date+"T12:00:00").toISOString(),receipt_note:$("expenseNote").value.trim()||null,status:"posted",recorded_by:currentUser?.id||null};
+    const saved=await client.from("expenses").insert(payload).select("id").single();
+    button.disabled=false;
+    if(saved.error){msg.textContent="Could not save expense: "+saved.error.message;return;}
+    $("expenseForm").reset();$("expenseDate").value=new Date().toISOString().slice(0,10);
+    msg.textContent="Expense saved successfully.";await loadExpenses();
+  };
+  await loadExpenses();
+}
+
+async function reportsPage(){
+  const [salesResult,stockResult,productResult,businessResult,paymentsResult,saleItemsResult,expensesResult]=await Promise.all([
+    client.from("sales").select("id,sale_number,status,grand_total,subtotal,discount_total,bottle_deposit_total,tax_total,sold_at,customer_name").eq("business_id",currentBusinessId).eq("status","completed").order("sold_at",{ascending:false}).limit(1000),
+    client.from("report_stock_levels").select("product_id,branch_id,product_name,base_unit_name,quantity_on_hand,reorder_level,is_low_stock").eq("business_id",currentBusinessId).limit(1000),
+    client.from("products").select("id,name,base_unit_name,cost_price").eq("business_id",currentBusinessId).eq("is_active",true).eq("track_stock",true).limit(500),
+    client.from("businesses").select("currency_code").eq("id",currentBusinessId).maybeSingle(),
+    client.from("sale_payments").select("sale_id,payment_method,amount,received_at").eq("business_id",currentBusinessId).limit(2000),
+    client.from("sale_items").select("sale_id,product_id,product_name_snapshot,unit_name_snapshot,quantity,base_quantity,unit_cost_snapshot,line_total").eq("business_id",currentBusinessId).limit(5000),
+    client.from("expenses").select("id,amount,expense_date,status").eq("business_id",currentBusinessId).eq("status","posted").order("expense_date",{ascending:false}).limit(2000)
+  ]);
+  const errors=[];
+  if(salesResult.error)errors.push("Sales: "+salesResult.error.message);
+  if(stockResult.error)errors.push("Stock levels: "+stockResult.error.message);
+  if(productResult.error)errors.push("Product costs: "+productResult.error.message);
+  if(paymentsResult.error)errors.push("Payment records: "+paymentsResult.error.message);
+  if(saleItemsResult.error)errors.push("Sold product records: "+saleItemsResult.error.message);
+  if(expensesResult.error)errors.push("Expenses: "+expensesResult.error.message);
+  if(errors.length){
+    $("pageContent").innerHTML='<section class="panel"><h3>Reports could not load</h3><p>'+errors.map(esc).join("<br>")+'</p><p>Your sales and stock records have not been changed.</p></section>';return;
+  }
+  const currency=businessResult.data?.currency_code||"SZL";
+  const money=n=>currency+" "+Number(n||0).toFixed(2);
+  const sales=salesResult.data||[],stock=stockResult.data||[],products=productResult.data||[],paymentRecords=paymentsResult.data||[],saleItems=saleItemsResult.data||[],expenses=expensesResult.data||[];
+  const costByProduct=new Map(products.map(p=>[p.id,Number(p.cost_price)||0]));
+  const stockValue=stock.reduce((sum,r)=>sum+(Number(r.quantity_on_hand)||0)*(costByProduct.get(r.product_id)||0),0);
+  const lowStock=stock.filter(r=>r.is_low_stock);
+  const dateStart=(period)=>{
+    const now=new Date(),start=new Date(now);
+    if(period==="today"){start.setHours(0,0,0,0);return start;}
+    if(period==="week"){start.setDate(start.getDate()-6);start.setHours(0,0,0,0);return start;}
+    if(period==="month"){start.setDate(1);start.setHours(0,0,0,0);return start;}
+    return null;
+  };
+  const render=period=>{
+    const start=dateStart(period);
+    const filtered=sales.filter(s=>!start||new Date(s.sold_at)>=start);
+    const periodExpenses=expenses.filter(x=>!start||new Date(x.expense_date)>=start);
+    const expenseTotal=periodExpenses.reduce((sum,x)=>sum+(Number(x.amount)||0),0);
+    $("reportExpensesTotal").textContent=money(expenseTotal);
+    $("reportExpensesCount").textContent=periodExpenses.length+" posted expense"+(periodExpenses.length===1?"":"s");
+    const total=filtered.reduce((sum,s)=>sum+(Number(s.grand_total)||0),0);
+    const rows=filtered.slice(0,20).map(s=>`<tr><td>${esc(s.sale_number||"—")}</td><td>${s.sold_at?new Date(s.sold_at).toLocaleString():"—"}</td><td>${esc(s.customer_name||"Walk-in")}</td><td>${money(s.grand_total)}</td></tr>`).join("");
+    $("reportSalesTotal").textContent=money(total);
+    $("reportSalesCount").textContent=String(filtered.length);
+    $("reportAverage").textContent=money(filtered.length?total/filtered.length:0);
+    $("reportRows").innerHTML=rows||'<tr><td colspan="4" class="empty">No completed sales in this period.</td></tr>';
+    const saleIds=new Set(filtered.map(s=>s.id));
+    const periodItems=saleItems.filter(item=>saleIds.has(item.sale_id));
+    const salesRevenue=filtered.reduce((sum,s)=>sum+(Number(s.subtotal)||0)-(Number(s.discount_total)||0),0);
+    const costRowsMissing=periodItems.filter(item=>item.base_quantity===null||item.base_quantity===undefined||item.unit_cost_snapshot===null||item.unit_cost_snapshot===undefined);
+    const salesWithoutItems=filtered.filter(s=>!periodItems.some(item=>item.sale_id===s.id));
+    const costOfGoodsSold=periodItems.reduce((sum,item)=>sum+(Number(item.base_quantity)||0)*(Number(item.unit_cost_snapshot)||0),0);
+    const profitDataComplete=costRowsMissing.length===0&&salesWithoutItems.length===0;
+    $("reportNetSales").textContent=money(salesRevenue);
+    $("reportCogs").textContent=profitDataComplete?money(costOfGoodsSold):"Incomplete cost data";
+    $("reportGrossProfit").textContent=profitDataComplete?money(salesRevenue-costOfGoodsSold):"Not available";
+    $("reportNetProfit").textContent=profitDataComplete?money(salesRevenue-costOfGoodsSold-expenseTotal):"Not available";
+    $("reportProfitNote").textContent=profitDataComplete
+      ? "Calculated from sale-time cost snapshots and posted expenses. Net sales exclude recorded discounts, tax and bottle deposits. This is an operating result before other costs not entered in Expenses."
+      : `Profit is not shown because cost details are missing for ${costRowsMissing.length} sold item line(s) and ${salesWithoutItems.length} sale(s) have no item lines. Check the original sales records before relying on profit.`;
+    const methodTotals=new Map();
+    paymentRecords.filter(p=>saleIds.has(p.sale_id)).forEach(p=>{
+      const method=p.payment_method||"unknown";
+      const current=methodTotals.get(method)||{count:0,amount:0};
+      current.count+=1;current.amount+=Number(p.amount)||0;methodTotals.set(method,current);
+    });
+    const methodNames={cash:"Cash",mtn_momo:"MTN MoMo",bank_transfer:"Bank transfer",card:"Card"};
+    const methodRows=Array.from(methodTotals.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(([method,v])=>`<tr><td>${esc(methodNames[method]||method.replace(/_/g," "))}</td><td>${v.count}</td><td>${money(v.amount)}</td></tr>`).join("");
+    const methodTotal=Array.from(methodTotals.values()).reduce((sum,v)=>sum+v.amount,0);
+    $("reportPaymentRows").innerHTML=methodRows||'<tr><td colspan="3" class="empty">No payment records for this period.</td></tr>';
+    $("reportPaymentTotal").textContent=money(methodTotal);
+    const productTotals=new Map();
+    saleItems.filter(item=>saleIds.has(item.sale_id)).forEach(item=>{
+      const key=item.product_id||item.product_name_snapshot||"unknown";
+      const current=productTotals.get(key)||{name:item.product_name_snapshot||"Unknown product",quantity:0,value:0};
+      current.quantity+=Number(item.quantity)||0;
+      current.value+=Number(item.line_total)||0;
+      productTotals.set(key,current);
+    });
+    const bestRows=Array.from(productTotals.values()).sort((a,b)=>b.quantity-a.quantity||b.value-a.value).map(item=>`<tr><td>${esc(item.name)}</td><td>${item.quantity.toLocaleString(undefined,{maximumFractionDigits:3})}</td><td>${money(item.value)}</td></tr>`).join("");
+    $("reportBestProductRows").innerHTML=bestRows||'<tr><td colspan="4" class="empty">No sold products in this period.</td></tr>';
+    $("reportBestProductCount").textContent=String(productTotals.size);
+    $("reportPeriodNote").textContent=period==="all"?"Showing up to 1,000 latest completed sales.":`Showing completed sales from ${start.toLocaleDateString()} onward (up to 1,000 latest records).`;
+  };
+  const lowRows=lowStock.slice(0,20).map(r=>`<tr><td>${esc(r.product_name)}</td><td>${esc(r.base_unit_name||"")}</td><td>${Number(r.quantity_on_hand)||0}</td><td>${Number(r.reorder_level)||0}</td></tr>`).join("");
+  $("pageContent").innerHTML=`
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Sales summary</h3>
+    <label for="reportPeriod">Period</label>
+    <select id="reportPeriod" class="pos-field" style="max-width:260px">
+      <option value="today">Today</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="all">All available history</option>
+    </select>
+    <p id="reportPeriodNote" class="pos-mini"></p>
+    <div class="pos-row" style="margin-top:12px">
+      <div class="panel"><p class="pos-mini">Sales total</p><div class="pos-total" id="reportSalesTotal">${money(0)}</div></div>
+      <div class="panel"><p class="pos-mini">Completed transactions</p><div class="pos-total" id="reportSalesCount">0</div></div>
+    </div>
+    <div class="panel" style="margin-top:12px"><p class="pos-mini">Average sale value</p><div class="pos-total" id="reportAverage">${money(0)}</div></div>
+  </section>
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Payment method summary</h3>
+    <p class="pos-mini">Amounts applied to completed sales. Cash change is excluded from the sales payment amount.</p>
+    <div class="table-wrap"><table><thead><tr><th>Payment method</th><th>Payment records</th><th>Amount applied</th></tr></thead><tbody id="reportPaymentRows"></tbody><tfoot><tr><th colspan="2">Total applied</th><th id="reportPaymentTotal">${money(0)}</th></tr></tfoot></table></div>
+  </section>
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Best-selling products</h3>
+    <p class="pos-mini">Products are ranked by quantity sold in the selected period. Sales value is based on the recorded sale line total.</p>
+    <p><strong>Products sold:</strong> <span id="reportBestProductCount">0</span></p>
+    <div class="table-wrap"><table><thead><tr><th>Product</th><th>Quantity sold</th><th>Sales value</th></tr></thead><tbody id="reportBestProductRows"></tbody></table></div>
+  </section>
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Business expenses</h3>
+    <p class="pos-mini">Posted expenses recorded for the selected period.</p>
+    <div class="pos-total" id="reportExpensesTotal">${money(0)}</div>
+    <p id="reportExpensesCount" class="pos-mini">0 expenses</p>
+  </section>
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Profit and loss</h3>
+    <p class="pos-mini">A period-based calculation using the cost recorded when each item was sold.</p>
+    <div class="pos-row" style="margin-top:12px">
+      <div class="panel"><p class="pos-mini">Net sales (before tax/deposits)</p><div class="pos-total" id="reportNetSales">${money(0)}</div></div>
+      <div class="panel"><p class="pos-mini">Cost of goods sold</p><div class="pos-total" id="reportCogs">${money(0)}</div></div>
+    </div>
+    <div class="pos-row" style="margin-top:12px">
+      <div class="panel"><p class="pos-mini">Gross profit</p><div class="pos-total" id="reportGrossProfit">${money(0)}</div></div>
+      <div class="panel"><p class="pos-mini">Net profit / (loss)</p><div class="pos-total" id="reportNetProfit">${money(0)}</div></div>
+    </div>
+    <p id="reportProfitNote" class="pos-mini">Profit calculation will appear here.</p>
+  </section>
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Completed sales</h3>
+    <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Total</th></tr></thead><tbody id="reportRows"></tbody></table></div>
+  </section>
+  <section class="panel" style="margin-bottom:16px">
+    <h3>Stock overview</h3>
+    <p><strong>Estimated stock value:</strong> ${money(stockValue)}</p>
+    <p><strong>Low-stock product/branch records:</strong> ${lowStock.length}</p>
+    <p class="pos-mini">Stock value uses current on-hand quantity multiplied by each product's recorded cost price. It is an estimate, not a profit figure.</p>
+    <div class="table-wrap"><table><thead><tr><th>Product</th><th>On hand</th><th>Reorder at</th></tr></thead><tbody>${lowRows||'<tr><td colspan="4" class="empty">No low-stock items.</td></tr>'}</tbody></table></div>
+  </section>
+  <section class="panel"><h3>Report notes</h3><p>Only completed sales and posted expenses are included. Voided and refunded sales are excluded. Payment method totals use amounts applied to sales; cash change is not counted as sales income. Profit uses the cost snapshot saved on each sale line, so later product cost edits do not rewrite past profit. Net sales exclude recorded tax and bottle deposits. This report is an operating result, not a full statutory accounting statement.</p></section>`;
+  $("reportPeriod").onchange=e=>render(e.target.value);
+  render("today");
+}
+
+async function subscriptionPage(){
+const {data,error}=await client.from("business_subscriptions").select("status,current_period_ends_at,grace_ends_at,subscription_plans(name,billing_interval,price_amount,currency_code)").eq("business_id",currentBusinessId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+if(error){await comingSoon("Subscription information could not be loaded. We will connect this after verifying subscription access.");return;}
+if(!data){$("pageContent").innerHTML='<section class="panel"><h3>Development access</h3><p>No subscription record is currently attached to this business. Subscription pricing and activation will be configured later.</p></section>';return;}
+const plan=data.subscription_plans||{};
+$("pageContent").innerHTML=`<section class="panel"><h3>${esc(plan.name||"POS plan")}</h3><p>Status: <strong>${esc(data.status)}</strong></p><p>Billing: ${esc(plan.billing_interval||"—")}</p><p>Period ends: ${data.current_period_ends_at?new Date(data.current_period_ends_at).toLocaleDateString():"Not set"}</p></section>`;
+}
+async function settingsPage(){
+const {data,error}=await client.from("businesses").select("name,trading_name,physical_address,phone,email,currency_code,tax_enabled,tax_label,tax_rate,timezone,business_closing_time,auto_close_tills").eq("id",currentBusinessId).maybeSingle();
+if(error||!data){await comingSoon("Business profile details could not be loaded.");return;}
+const closeTime=String(data.business_closing_time||"18:00").slice(0,5);
+$("pageContent").innerHTML=`<section class="panel"><h3>Business profile</h3><p><strong>Business name:</strong> ${esc(data.name)}</p><p><strong>Trading name:</strong> ${esc(data.trading_name||"—")}</p><p><strong>Address:</strong> ${esc(data.physical_address||"—")}</p><p><strong>Phone:</strong> ${esc(data.phone||"—")}</p><p><strong>Email:</strong> ${esc(data.email||"—")}</p><p><strong>Currency:</strong> ${esc(data.currency_code||"—")}</p><p><strong>Tax:</strong> ${data.tax_enabled?"Enabled":"Disabled"} ${data.tax_enabled?"· "+esc(data.tax_label||"Tax")+" "+esc(data.tax_rate??"")+"%":""}</p></section>
+<section class="panel" style="margin-top:16px"><h3>Till automatic closing</h3><p>Choose the local business closing time. The system checks every minute and automatically closes any open till session once this time is reached. The cashier's closing cash declaration remains outstanding until the physical money is counted and submitted.</p>
+<label for="businessClosingTime">Business closing time</label><input id="businessClosingTime" class="pos-field" type="time" value="${esc(closeTime)}">
+<label style="display:flex;align-items:center;gap:10px;font-weight:600"><input id="autoCloseTills" type="checkbox" style="width:auto" ${data.auto_close_tills?"checked":""}> Enable automatic till closing</label>
+<p class="pos-mini">Business time zone: ${esc(data.timezone||"Africa/Mbabane")}. If enabled after today's closing time, any till still open will be closed at the next scheduled check.</p>
+<button class="btn" id="saveTillSettings">Save till settings</button><p id="tillSettingsMessage" class="status"></p></section>`;
+$("saveTillSettings").onclick=async()=>{
+  const time=$("businessClosingTime").value;
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){ $("tillSettingsMessage").textContent="Enter a valid business closing time.";return; }
+  const btn=$("saveTillSettings");btn.disabled=true;$("tillSettingsMessage").textContent="Saving settings…";
+  const {error}=await client.from("businesses").update({business_closing_time:time,auto_close_tills:$("autoCloseTills").checked}).eq("id",currentBusinessId);
+  btn.disabled=false;
+  $("tillSettingsMessage").textContent=error?"Settings were not saved: "+error.message:"Till settings saved successfully.";
+};
+}
+async function comingSoon(text){$("pageContent").innerHTML='<section class="panel"><h3>Coming in the next stage</h3><p>'+esc(text)+'</p></section>';}
+$("savePassword").onclick=async()=>{const a=$("newPass").value,b=$("confirmPass").value;if(a.length<8){authMessage("Use at least 8 characters.");return;}if(a!==b){authMessage("The passwords do not match.");return;}
+$("savePassword").disabled=true;authMessage("Updating password…");const {error}=await client.auth.updateUser({password:a});$("savePassword").disabled=false;
+if(error){authMessage(error.message);return;}$("newPass").value="";$("confirmPass").value="";authShow("login");authMessage("Password updated. Sign in with your new password.");history.replaceState(null,"",location.pathname);};
+$("signOut").onclick=async()=>{await client.auth.signOut();currentBusinessId=null;currentUser=null;currentRole="";currentStaffId=null;currentStaffName="";currentStaffBranchId=null;managerReviewOpen=false;$("managerReviewBtn").classList.add("hidden");$("managerReviewBtn").textContent="Till review";$("nav").style.display="";$("app").classList.add("hidden");$("authWrap").classList.remove("hidden");$("intro").textContent="Choose Owner sign in or Staff sign in to continue.";authShow("login");authMessage("Signed out.");};
+let ownerInvitationBusy = false;
+
+async function handleOwnerInvitation(user) {
+  const metadata = user?.user_metadata || {};
+  const invitationId = metadata.ndaba_invitation_id;
+  const invitationType = metadata.ndaba_invitation_type;
+
+  if (invitationType !== "business_owner" || !invitationId) return false;
+
+  const handledKey = "lbl_owner_invitation_" + user.id + "_" + invitationId;
+  if (sessionStorage.getItem(handledKey) === "accepted") {
+    await loadBusiness(user);
+    return true;
+  }
+  if (ownerInvitationBusy) return true;
+
+  ownerInvitationBusy = true;
+  $("authWrap").classList.remove("hidden");
+  $("app").classList.add("hidden");
+  authShow("login");
+  authMessage("Verifying your shop invitation…");
+
+  try {
+    const { data, error } = await client.functions.invoke("super-admin-shops", {
+      body: {
+        action: "accept_owner_invitation",
+        invitation_id: invitationId
+      }
+    });
+
+    if (error || !data?.ok) {
+      const message = data?.message || error?.message ||
+        "Your invitation could not be accepted. Ask the shop administrator to check or resend it.";
+      authMessage(message);
+      return true;
+    }
+
+    sessionStorage.setItem(handledKey, "accepted");
+    history.replaceState(null, "", location.pathname + location.search);
+    authMessage("Invitation accepted. Opening your shop…");
+    await loadBusiness(user);
+    return true;
+  } catch (err) {
+    console.error("Owner invitation acceptance failed.", err);
+    authMessage("We could not verify your invitation. Check your internet connection and ask the shop administrator to resend it if necessary.");
+    return true;
+  } finally {
+    ownerInvitationBusy = false;
+  }
+}
+
+client.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    $("authWrap").classList.remove("hidden");
+    $("app").classList.add("hidden");
+    authShow("newPassword");
+    authMessage("Recovery link verified. Enter your new password.");
+    return;
+  }
+
+  if (event === "SIGNED_IN" && session?.user) {
+    // Defer Supabase calls until after the auth event callback completes.
+    setTimeout(() => { handleOwnerInvitation(session.user); }, 0);
+  }
+});
+
+(async () => {
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+  const authError = hash.get("error_description") || hash.get("error");
+  const authErrorCode = hash.get("error_code");
+
+  if (authErrorCode === "otp_expired" || /expired|invalid/i.test(authError || "")) {
+    $("authWrap").classList.remove("hidden");
+    $("app").classList.add("hidden");
+    authShow("login");
+    authMessage("This invitation or sign-in link has expired or is invalid. Please ask the shop administrator to send a fresh invitation.");
+    return;
+  }
+
+  if (location.hash.includes("type=recovery")) {
+    authShow("newPassword");
+    authMessage("If the recovery link is valid, enter your new password.");
+    return;
+  }
+
+  const { data: { session } } = await client.auth.getSession();
+  if (session?.user) {
+    const handled = await handleOwnerInvitation(session.user);
+    if (!handled) await loadBusiness(session.user);
+  }
+})();
+</script>
+</body></html>
