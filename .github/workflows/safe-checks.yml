@@ -39,7 +39,7 @@ jobs:
               raise SystemExit('Missing owner portal requirements: ' + ', '.join(missing))
 
           status_start = html.find('async function showShopApplicationStatus')
-          status_end = html.find('async function loadBusiness', status_start)
+          status_end = html.find('\n$("refreshApplicationStatus").onclick', status_start)
           if status_start < 0 or status_end < 0:
               raise SystemExit('Could not locate application status handler boundaries.')
           status_handler = html[status_start:status_end]
