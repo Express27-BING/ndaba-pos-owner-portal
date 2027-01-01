@@ -239,8 +239,24 @@ input,select,textarea{max-width:100%;min-width:0}
 <body>
 <div class="auth-wrap" id="authWrap">
 <main class="auth-card">
-<div class="brand-lockup"><img class="brand-logo" src="./assets/ndaba-mark.svg" alt="Ndaba POS logo"><div class="brand-name">NDABA<span>POS</span></div><div class="brand-slogan">Smart. Simple. Reliable.</div></div><h1>Owner sign in</h1>
+<div class="brand-lockup"><img class="brand-logo" src="./assets/ndaba-mark.svg" alt="Ndaba POS logo"><div class="brand-name">NDABA<span>POS</span></div><div class="brand-slogan">Smart. Simple. Reliable.</div></div><h1 id="authHeading">Owner sign in</h1>
 <p id="intro">Choose Owner sign in or Staff sign in to continue.</p>
+<section id="welcome" class="hidden">
+<p style="text-align:center">Run your business with confidence. Register your shop to get started, or sign in if you already have an account.</p>
+<button class="btn full" id="showRegistration">Register Your Shop</button>
+<button class="btn full secondary" id="showExistingOwner">Existing Shop Owner? Sign In</button>
+</section>
+<section id="registration" class="hidden">
+<p>Start with the shop owner and business details. Your application will be reviewed before the shop becomes active.</p>
+<label for="regBusinessName">Shop / Business Name</label><input id="regBusinessName" autocomplete="organization" maxlength="120" placeholder="Enter your business name">
+<label for="regOwnerName">Owner Full Name</label><input id="regOwnerName" autocomplete="name" maxlength="120" placeholder="Enter your full name">
+<label for="regPhone">Mobile Phone Number</label><input id="regPhone" type="tel" autocomplete="tel" maxlength="30" placeholder="Enter your phone number">
+<label for="regEmail">Email Address</label><input id="regEmail" type="email" autocomplete="email" maxlength="254" placeholder="Enter your email">
+<label for="regPassword">Create Password</label><input id="regPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters">
+<label for="regConfirmPassword">Confirm Password</label><input id="regConfirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter password again">
+<button class="btn full" id="submitRegistration">Continue</button>
+<a href="#" id="backWelcome">Back</a>
+</section>
 <section id="login">
 <label for="email">Owner email</label><input id="email" type="email" autocomplete="username">
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Your Supabase account password">
@@ -345,12 +361,17 @@ applyOwnerLanguage(ownerLanguage);
 const ownerLanguageObserver=new MutationObserver(()=>{if(ownerLanguage!=="en")translateOwnerDocument();});
 ownerLanguageObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
 if(OWNER_APP_MODE){
-  $("intro").textContent="Sign in with your shop owner account to manage your business.";
+  $("intro").textContent="Simple business management for shop owners.";
   $("showStaffLogin").style.display="none";
   $("staffLogin").classList.add("hidden");
+  authShow("welcome");
+  $("showRegistration").onclick=()=>{authShow("registration");authMessage("");};
+  $("showExistingOwner").onclick=()=>{authShow("login");authMessage("");};
+  $("backWelcome").onclick=e=>{e.preventDefault();authShow("welcome");authMessage("");};
+  $("submitRegistration").onclick=()=>{authMessage("Registration is not active yet. We are completing the secure application and approval process before accepting real shop registrations.");};
 }
 let currentBusinessId=null, currentBusinessName="", currentRole="", currentUser=null, currentStaffId=null, currentStaffName="", currentStaffBranchId=null, managerReviewOpen=false;
-function authShow(which){["login","staffLogin","forgot","newPassword"].forEach(id=>$(id).classList.toggle("hidden",id!==which));}
+function authShow(which){["welcome","registration","login","staffLogin","forgot","newPassword"].forEach(id=>$(id).classList.toggle("hidden",id!==which));const titles={welcome:"Welcome to Ndaba POS",registration:"Register Your Shop",login:"Owner sign in",staffLogin:"Staff sign in",forgot:"Reset password",newPassword:"Choose a new password"};if($("authHeading"))$("authHeading").textContent=titles[which]||"Ndaba POS";}
 function authMessage(t){$("authStatus").textContent=t;}
 $("showStaffLogin").onclick=e=>{e.preventDefault();authShow("staffLogin");authMessage("");};
 $("showOwnerLogin").onclick=e=>{e.preventDefault();authShow("login");authMessage("");};
