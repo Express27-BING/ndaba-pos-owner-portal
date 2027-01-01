@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Little by Little POS</title>
+<title>Ndaba POS POS</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js';"></script>
 <style>
@@ -45,7 +45,7 @@ h2{margin:0 0 7px;font-size:25px}.sub{margin:0;color:var(--muted);font-size:14px
 <body>
 <div class="auth-wrap" id="authWrap">
 <main class="auth-card">
-<div class="brand">LITTLE BY LITTLE</div><h1>Point of Sale</h1>
+<div class="brand">NDABA POS</div><h1>Point of Sale</h1>
 <p id="intro">Choose Owner sign in or Staff sign in to continue.</p>
 <section id="login">
 <label for="email">Owner email</label><input id="email" type="email" autocomplete="username">
@@ -69,7 +69,7 @@ h2{margin:0 0 7px;font-size:25px}.sub{margin:0;color:var(--muted);font-size:14px
 </main></div>
 
 <div class="app hidden" id="app">
-<header class="topbar"><div class="topbrand">LITTLE BY LITTLE <span style="font-weight:400;color:#78877f">| POS</span></div>
+<header class="topbar"><div class="topbrand">NDABA POS <span style="font-weight:400;color:#78877f">| POS</span></div>
 <div class="topright"><span id="userLabel"></span><button class="btn secondary hidden" id="managerReviewBtn" type="button">Till review</button><button class="btn secondary" id="signOut">Sign out</button></div></header>
 <div class="layout">
 <aside class="sidebar"><div class="side-label">OWNER MENU</div><nav class="nav" id="nav">
@@ -209,7 +209,7 @@ if(accessResult.error){
   if(access.allowed===true && status==='grace_period'){
     accessBanner='<section class="account-status warning" role="status"><strong>PAYMENT REMINDER — GRACE PERIOD</strong>Your subscription payment is due. Please arrange payment before the grace period ends to avoid interruption to your shop access.</section>';
   }else if(access.allowed===true){
-    accessBanner='<section class="account-status active" role="status"><strong>SHOP ACCOUNT ACTIVE</strong>Your shop account is active. You can continue using Little by Little. Thank you for being with us.</section>';
+    accessBanner='<section class="account-status active" role="status"><strong>SHOP ACCOUNT ACTIVE</strong>Your shop account is active. You can continue using Ndaba POS. Thank you for being with us.</section>';
   }else if(status==='suspended' && access.source==='admin'){
     accessBanner='<section class="account-status inactive" role="status"><strong>SHOP ACCOUNT SUSPENDED</strong>Your shop account has been temporarily suspended. Please contact the administrator for assistance.'+(access.reason?'<br><span>Reason: '+esc(access.reason)+'</span>':'')+'</section>';
   }else if(['expired','cancelled','pending','no_subscription'].includes(status) || access.allowed===false){
@@ -493,7 +493,7 @@ async function cashiersPage(){
     }).select("id").single();
 
     if(insertError){
-      msg.textContent=insertError.code==="23505"?"That Staff Code is already in use across Little by Little POS. Choose another.":"Could not add staff: "+insertError.message;
+      msg.textContent=insertError.code==="23505"?"That Staff Code is already in use across Ndaba POS POS. Choose another.":"Could not add staff: "+insertError.message;
       btn.disabled=false;return;
     }
 
