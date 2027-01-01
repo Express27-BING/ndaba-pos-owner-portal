@@ -161,4 +161,4 @@ end;
 $function$;
 
 revoke all on function public.admin_review_shop_registration(uuid,uuid,text,text) from public;
-grant execute on function public.admin_review_shop_registration(uuid,uuid,text,text) to authenticated;
+grant execute on function public.admin_review_shop_registration(uuid,uuid,text,text) to authenticated, service_role;
