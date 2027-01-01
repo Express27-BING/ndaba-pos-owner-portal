@@ -80,6 +80,29 @@ input,select,textarea{max-width:100%;min-width:0}
 .till-card-field dt{font-size:13px;color:#64748b;font-weight:600;overflow-wrap:anywhere}
 .till-card-field dd{margin:0;text-align:right;font-size:13px;font-weight:650;color:#172b4d;overflow-wrap:anywhere;word-break:normal}
 @media(max-width:650px){.till-desktop-table{display:none}.till-mobile-list{display:grid}.till-card-field{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+
+/* Consistent mobile record cards for Products, Stock Count History and Branches */
+.owner-record-card{min-width:0;padding:14px;border:1px solid #dbe3ed;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(23,43,77,.05)}
+.owner-record-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid #e8edf3}
+.owner-record-heading>div{min-width:0;display:flex;flex-direction:column;gap:4px}
+.owner-record-heading strong{font-size:15px;line-height:1.35;color:#172b4d;overflow-wrap:anywhere}
+.owner-record-heading small{font-size:12px;color:#64748b;overflow-wrap:anywhere}
+.owner-record-description{font-size:13px;color:#475569;margin:0 0 10px;overflow-wrap:anywhere}
+.owner-record-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 12px}
+.owner-record-grid>div{min-width:0;padding:9px;background:#f7f9fc;border-radius:8px}
+.owner-record-grid small{display:block;color:#64748b;font-size:11px;font-weight:650;margin-bottom:4px}
+.owner-record-grid strong{display:block;color:#172b4d;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.product-mobile-list,.count-mobile-list,.branch-mobile-list{display:none;gap:12px;margin-top:14px}
+.branch-contact{display:grid;gap:5px;color:#475569;font-size:13px;overflow-wrap:anywhere}
+.owner-record-card .btn{width:100%;margin-top:4px}
+.product-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:650px){
+ .product-desktop-table,.count-desktop-table,.branch-desktop-table{display:none}
+ .product-mobile-list,.count-mobile-list,.branch-mobile-list{display:grid}
+ .product-form-grid{grid-template-columns:minmax(0,1fr)!important}
+ .owner-record-grid{grid-template-columns:minmax(0,1fr)}
+ .owner-record-card{padding:13px}
+}
 </style>
 </head>
 <body>
@@ -344,13 +367,14 @@ if(pr.error){$("pageContent").innerHTML='<section class="panel"><p>Products coul
 if(branchResult.error){$("pageContent").innerHTML='<section class="panel"><p>Branches could not be loaded: '+esc(branchResult.error.message)+'</p></section>';return;}
 const products=pr.data||[],branches=branchResult.data||[];
 const branchOptions=branches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("");
-const rows=products.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.description||"—")}</td><td>${esc(x.barcode||x.sku||"—")}</td><td>${esc(x.purchase_pack_name||"—")} (${Number(x.units_per_purchase_pack||1)} per pack)</td><td>${Number(x.cost_price||0).toFixed(2)}</td><td>${Number(x.selling_price||0).toFixed(2)}</td><td>${x.is_active?'<span class="pill">Active</span>':'Inactive'}</td><td><button class="btn secondary edit-product" data-id="${esc(x.id)}" style="padding:7px 10px">Edit</button></td></tr>`).join("");
+const productCards=products.map(x=>`<article class="owner-record-card product-record-card"><div class="owner-record-heading"><div><strong>${esc(x.name)}</strong><small>${esc(x.barcode||x.sku||"No barcode / SKU")}</small></div><span class="pill">${x.is_active?"Active":"Inactive"}</span></div><p class="owner-record-description">${esc(x.description||"No description added")}</p><div class="owner-record-grid"><div><small>Purchase pack</small><strong>${esc(x.purchase_pack_name||"Not set")} · ${Number(x.units_per_purchase_pack||1)} per pack</strong></div><div><small>Cost price</small><strong>${Number(x.cost_price||0).toFixed(2)}</strong></div><div><small>Selling price</small><strong>${Number(x.selling_price||0).toFixed(2)}</strong></div></div><button class="btn secondary edit-product" data-id="${esc(x.id)}">Edit product</button></article>`).join("");
+const rows=products.map(x=>`<tr><td><strong>${esc(x.name)}</strong></td><td>${esc(x.description||"—")}</td><td>${esc(x.barcode||x.sku||"—")}</td><td>${esc(x.purchase_pack_name||"—")} (${Number(x.units_per_purchase_pack||1)} per pack)</td><td>${Number(x.cost_price||0).toFixed(2)}</td><td>${Number(x.selling_price||0).toFixed(2)}</td><td>${x.is_active?'<span class="pill">Active</span>':'Inactive'}</td><td><button class="btn secondary edit-product" data-id="${esc(x.id)}" style="padding:7px 10px">Edit</button></td></tr>`).join("");
 $("pageContent").innerHTML=`
 <section class="panel" style="margin-bottom:16px">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3>Product management</h3><p>${products.length} product(s) loaded</p></div><button class="btn" id="addProductBtn">Add product</button></div>
 <div id="productFormWrap" class="hidden" style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
 <h3 id="productFormTitle">Add a product</h3><input type="hidden" id="productId">
-<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<div class="grid product-form-grid">
 <div><label for="prodName">Product name *</label><input id="prodName" placeholder="e.g. Coca-Cola 500ml"></div>\n <div><label for="prodDescription">Description</label><input id="prodDescription" placeholder="Product details or short description"></div>
 <div><label for="prodBarcode">Barcode</label><input id="prodBarcode" placeholder="Scan or type barcode"></div>
 <div><label for="prodSku">SKU</label><input id="prodSku" placeholder="Optional stock code"></div>
@@ -373,7 +397,7 @@ $("pageContent").innerHTML=`
 <label style="display:flex;align-items:center;gap:9px"><input id="prodActive" type="checkbox" checked style="width:auto"> Product is active</label>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="btn" id="saveProductBtn">Save product</button><button class="btn secondary" id="cancelProductBtn">Cancel</button></div><p id="productFormMsg" class="status"></p>
 </div></section>
-<section class="panel"><h3>Products</h3><div class="table-wrap"><table><thead><tr><th>Product</th><th>Description</th><th>Barcode / SKU</th><th>Purchase pack</th><th>Cost</th><th>Selling price</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">No products have been added yet. Use Add product to create the first one.</td></tr>'}</tbody></table></div></section>`;
+<section class="panel"><h3>Products</h3><div class="product-desktop-table table-wrap"><table><thead><tr><th>Product</th><th>Description</th><th>Barcode / SKU</th><th>Purchase pack</th><th>Cost</th><th>Selling price</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">No products have been added yet. Use Add product to create the first one.</td></tr>'}</tbody></table></div><div class="product-mobile-list">${productCards||'<p class="empty">No products have been added yet. Use Add product to create the first one.</p>'}</div></section>`;
 const wrap=$("productFormWrap"),msg=$("productFormMsg");
 function openingUnits(){const q=Number($("prodOpeningQty").value)||0,per=Math.max(1,Number($("prodPackUnits").value)||1);return Math.round(q*($("prodOpeningMode").value==="packs"?per:1));}
 function updateOpeningPreview(){const q=Number($("prodOpeningQty").value)||0,per=Math.max(1,Number($("prodPackUnits").value)||1),units=openingUnits();$("prodOpeningPreview").textContent=$("prodOpeningMode").value==="packs"?`${q} package(s) × ${per} = ${units} individual units`:`${units} individual units`;}
@@ -400,15 +424,21 @@ async function branchesPage(){
   const failed=[branchResult,staffResult,tillResult].find(x=>x.error);
   if(failed){$("pageContent").innerHTML='<section class="panel"><h3>Branch information unavailable</h3><p>'+esc(failed.error.message)+'</p></section>';return;}
   const branches=branchResult.data||[],staff=staffResult.data||[],tills=tillResult.data||[];
+  const branchCards=branches.map(b=>{
+    const people=staff.filter(s=>s.branch_id===b.id), branchTills=tills.filter(t=>t.branch_id===b.id);
+    const managerNames=people.filter(s=>s.staff_role==="manager"&&s.is_active).map(s=>s.full_name);
+    const cashierCount=people.filter(s=>s.staff_role==="cashier"&&s.is_active).length;
+    return '<article class="owner-record-card branch-record-card"><div class="owner-record-heading"><div><strong>'+esc(b.name)+'</strong><small>'+esc(b.code||"Branch code not set")+'</small></div><span class="pill">'+(b.is_active?"Active":"Deactivated")+'</span></div><div class="branch-contact"><span>'+esc(b.physical_address||"Address not added")+'</span><span>'+esc(b.phone||"Phone not added")+'</span></div><div class="owner-record-grid"><div><small>Managers</small><strong>'+esc(managerNames.join(", ")||"None assigned")+'</strong></div><div><small>Cashiers</small><strong>'+cashierCount+'</strong></div><div><small>Active tills</small><strong>'+branchTills.filter(t=>t.is_active).length+'</strong></div><div><small>Created</small><strong>'+new Date(b.created_at).toLocaleDateString()+'</strong></div></div></article>';
+  }).join("");
   const rows=branches.map(b=>{
     const people=staff.filter(s=>s.branch_id===b.id), branchTills=tills.filter(t=>t.branch_id===b.id);
     const managers=people.filter(s=>s.staff_role==="manager"&&s.is_active).map(s=>s.full_name).join(", ")||"None assigned";
     const cashiers=people.filter(s=>s.staff_role==="cashier"&&s.is_active).length;
-    return '<tr><td><strong>'+esc(b.name)+'</strong><br><small>'+esc(b.code||"No code")+'</small></td><td>'+esc(b.physical_address||"—")+'<br>'+esc(b.phone||"")+'</td><td>'+esc(managers)+'</td><td>'+cashiers+'</td><td>'+branchTills.filter(t=>t.is_active).length+'</td><td><span class="pill">'+(b.is_active?"Active":"Deactivated")+'</span></td><td>'+new Date(b.created_at).toLocaleDateString()+'</td></tr>';
+    return '<tr><td><strong>'+esc(b.name)+'</strong><br><small>'+esc(b.code||"No code")+'</small></td><td>'+esc(b.physical_address||"Address not added")+'<br>'+esc(b.phone||"Phone not added")+'</td><td>'+esc(managers)+'</td><td>'+cashiers+'</td><td>'+branchTills.filter(t=>t.is_active).length+'</td><td><span class="pill">'+(b.is_active?"Active":"Deactivated")+'</span></td><td>'+new Date(b.created_at).toLocaleDateString()+'</td></tr>';
   }).join("");
   $("pageContent").innerHTML=`
     <section class="panel"><h3>Branches</h3><p>Branch records are shared with the Windows POS. Staff and tills are shown under the branch they are currently assigned to.</p>
-    <div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Branch</th><th>Contact</th><th>Managers</th><th>Cashiers</th><th>Active tills</th><th>Status</th><th>Created</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">No branches found.</td></tr>'}</tbody></table></div></section>
+    <div class="branch-desktop-table table-wrap" style="margin-top:14px"><table><thead><tr><th>Branch</th><th>Contact</th><th>Managers</th><th>Cashiers</th><th>Active tills</th><th>Status</th><th>Created</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">No branches found.</td></tr>'}</tbody></table></div><div class="branch-mobile-list">${branchCards||'<p class="empty">No branches found.</p>'}</div></section>
     <section class="panel" style="margin-top:16px"><h3>Branch management actions</h3><p>Creating, editing, assigning staff and deactivating branches will be enabled after database access rules are tightened and verified. This prevents a Manager from bypassing the Owner-only branch rule through direct database requests.</p>
     <p style="margin-top:10px"><strong>Current branches:</strong> ${branches.length} · <strong>Active:</strong> ${branches.filter(b=>b.is_active).length} · <strong>Deactivated:</strong> ${branches.filter(b=>!b.is_active).length}</p></section>`;
 }
@@ -676,8 +706,9 @@ async function stockCountingPage(){
   const branches=br.data||[], branchMap=new Map(branches.map(b=>[b.id,b.name]));
   const options=branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");
   const label=v=>String(v||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
-  const rows=(cr.data||[]).map(c=>'<tr><td>'+esc(c.reference)+'</td><td>'+esc(branchMap.get(c.branch_id)||"Branch")+'</td><td><span class="pill">'+esc(label(c.status))+'</span></td><td>'+new Date(c.created_at).toLocaleString()+'</td><td><button type="button" class="btn secondary sc-open" data-id="'+esc(c.id)+'" style="padding:8px 10px">Open</button></td></tr>').join("");
-  $("pageContent").innerHTML='<section class="panel" style="margin-bottom:16px"><h3>Start a physical stock count</h3><p>Choose a branch. Ndaba will create a count list of active products with stock tracking enabled. Enter the physical quantity found on the shelves.</p><label for="scBranch">Branch *</label><select id="scBranch" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose branch</option>'+options+'</select><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn" id="scStart" '+(branches.length?"":"disabled")+'>Start stock count</button><span id="scStartMessage" class="status" role="status">'+(branches.length?"":"Create an active branch before starting a stock count.")+'</span></div></section><section class="panel"><h3>Stock count history</h3><div class="table-wrap"><table><thead><tr><th>Reference</th><th>Branch</th><th>Status</th><th>Started</th><th>Action</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="empty">No stock counts have been started yet.</td></tr>')+'</tbody></table></div></section><div id="scDetail" style="margin-top:16px"></div>';
+  const countRows=(cr.data||[]).map(c=>'<tr><td><strong>'+esc(c.reference)+'</strong></td><td>'+esc(branchMap.get(c.branch_id)||"Branch")+'</td><td><span class="pill">'+esc(label(c.status))+'</span></td><td>'+new Date(c.created_at).toLocaleString()+'</td><td><button type="button" class="btn secondary sc-open" data-id="'+esc(c.id)+'" style="padding:8px 10px">Open</button></td></tr>').join("");
+  const countCards=(cr.data||[]).map(c=>'<article class="owner-record-card count-record-card"><div class="owner-record-heading"><strong>'+esc(c.reference)+'</strong><span class="pill">'+esc(label(c.status))+'</span></div><div class="owner-record-grid"><div><small>Branch</small><strong>'+esc(branchMap.get(c.branch_id)||"Branch")+'</strong></div><div><small>Started</small><strong>'+new Date(c.created_at).toLocaleString()+'</strong></div></div><button type="button" class="btn secondary sc-open" data-id="'+esc(c.id)+'">Open stock count</button></article>').join("");
+  $("pageContent").innerHTML='<section class="panel" style="margin-bottom:16px"><h3>Start a physical stock count</h3><p>Choose a branch. Ndaba will create a count list of active products with stock tracking enabled. Enter the physical quantity found on the shelves.</p><label for="scBranch">Branch *</label><select id="scBranch" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose branch</option>'+options+'</select><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn" id="scStart" '+(branches.length?"":"disabled")+'>Start stock count</button><span id="scStartMessage" class="status" role="status">'+(branches.length?"":"Create an active branch before starting a stock count.")+'</span></div></section><section class="panel"><h3>Stock count history</h3><div class="count-desktop-table table-wrap"><table><thead><tr><th>Reference</th><th>Branch</th><th>Status</th><th>Started</th><th>Action</th></tr></thead><tbody>'+(countRows||'<tr><td colspan="5" class="empty">No stock counts have been started yet.</td></tr>')+'</tbody></table></div><div class="count-mobile-list">'+(countCards||'<p class="empty">No stock counts have been started yet.</p>')+'</div></section><div id="scDetail" style="margin-top:16px"></div>';
   $("scStart").onclick=async()=>{const id=$("scBranch").value,msg=$("scStartMessage"),btn=$("scStart");if(!id){msg.textContent="Choose a branch first.";return;}btn.disabled=true;msg.textContent="Creating the stock count…";try{const {data,error}=await client.rpc("start_stock_count",{p_business_id:currentBusinessId,p_branch_id:id});if(error)throw error;if(!data?.success||!data?.stock_count_id)throw new Error("The server did not confirm creation.");await stockCountingPage();await openStockCount(data.stock_count_id);appMessage("Stock count started: "+(data.reference||""));}catch(e){msg.textContent="Could not start stock count: "+(e?.message||"Please try again.");btn.disabled=false;}};
   document.querySelectorAll(".sc-open").forEach(b=>b.onclick=()=>openStockCount(b.dataset.id));
 }
