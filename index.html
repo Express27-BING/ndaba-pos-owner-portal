@@ -2145,8 +2145,21 @@ $("pageContent").innerHTML=`<section class="panel"><h3>${esc(plan.name||"POS pla
 async function settingsPage(){
 const {data,error}=await client.from("businesses").select("name,trading_name,physical_address,phone,email,currency_code,tax_enabled,tax_label,tax_rate,timezone,business_closing_time,auto_close_tills").eq("id",currentBusinessId).maybeSingle();
 if(error||!data){await comingSoon("Business profile details could not be loaded.");return;}
+const ownerUserId=currentUser?.id;
+let ownerProfile=null,ownerProfileError=null;
+if(ownerUserId){
+  const profileResult=await client.from("owner_profiles").select("full_name").eq("user_id",ownerUserId).maybeSingle();
+  ownerProfile=profileResult.data;ownerProfileError=profileResult.error;
+}
 const closeTime=String(data.business_closing_time||"18:00").slice(0,5);
 $("pageContent").innerHTML=`
+<section class="panel">
+<h3>Owner Details</h3>
+<p class="pos-mini">Your personal name is stored separately from your shop's business details.</p>
+<label for="ownerFullName">Owner's full name</label>
+<input class="pos-field" id="ownerFullName" maxlength="160" value="${esc(ownerProfile?.full_name||"")}" placeholder="Enter your full name">
+<div class="pos-actions" style="margin-top:12px"><button class="btn" id="saveOwnerProfile" ${ownerProfileError?"disabled":""}>Save owner details</button><span id="ownerProfileMessage" class="status" role="status">${ownerProfileError?"Owner profile storage is not available yet. Apply the database update first.":""}</span></div>
+</section>
 <section class="panel">
 <h3>Business profile</h3>
 <p class="pos-mini">Update the details that identify your business. These details can also be displayed on customer receipts.</p>
@@ -2171,6 +2184,16 @@ $("pageContent").innerHTML=`
 <label style="display:flex;align-items:center;gap:10px;font-weight:600"><input id="autoCloseTills" type="checkbox" style="width:auto" ${data.auto_close_tills?"checked":""}> Enable automatic till closing</label>
 <p class="pos-mini">Business time zone: ${esc(data.timezone||"Africa/Mbabane")}. If enabled after today's closing time, any till still open will be closed at the next scheduled check.</p>
 <button class="btn" id="saveTillSettings">Save till settings</button><p id="tillSettingsMessage" class="status"></p></section>`;
+if(!ownerProfileError){
+  $("saveOwnerProfile").onclick=async()=>{
+    const fullName=$("ownerFullName").value.trim();
+    if(fullName.length<2||fullName.length>160){$("ownerProfileMessage").textContent="Enter your full name (2–160 characters).";return;}
+    const button=$("saveOwnerProfile");button.disabled=true;$("ownerProfileMessage").textContent="Saving owner details…";
+    const {error:saveError}=await client.from("owner_profiles").upsert({user_id:ownerUserId,full_name:fullName,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+    button.disabled=false;
+    $("ownerProfileMessage").textContent=saveError?"Owner details were not saved: "+saveError.message:"Owner details saved successfully.";
+  };
+}
 $("profileTaxEnabled").onchange=()=>{$("profileTaxLabel").disabled=!$("profileTaxEnabled").checked;$("profileTaxRate").disabled=!$("profileTaxEnabled").checked;};
 $("profileTaxEnabled").dispatchEvent(new Event("change"));
 $("saveBusinessProfile").onclick=async()=>{
