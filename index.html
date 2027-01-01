@@ -41,6 +41,29 @@ h2{margin:0 0 7px;font-size:25px}.sub{margin:0;color:var(--muted);font-size:14px
 .account-status{border:1px solid;border-radius:12px;padding:14px 16px;margin:0 0 18px;background:#fff;font-size:14px;line-height:1.5}.account-status strong{display:block;font-size:15px;margin-bottom:4px}.account-status.active{border-color:#86C99A;background:#F0FBF3;color:#176B35}.account-status.warning{border-color:#E8C46A;background:#FFF9E8;color:#805B08}.account-status.inactive{border-color:#E5A0A0;background:#FFF2F2;color:#A32121}.account-status.neutral{border-color:#CBD5E1;background:#F8FAFC;color:#475569}
 @media(max-width:480px){.auth-card{padding:28px 22px}.brand-logo{width:92px;height:92px}.brand-name{font-size:42px}.brand-slogan{font-size:12px;letter-spacing:1px}}\n@media(max-width:760px){.layout{grid-template-columns:1fr}.sidebar{background:#172B4D;padding:10px;border-right:0;border-bottom:1px solid #263F68}.side-label{display:none}.nav{flex-direction:row;overflow:auto}.nav button{white-space:nowrap;padding:10px}.main{padding:18px}.grid{grid-template-columns:1fr 1fr}.topbar{padding:0 16px}.welcome{display:block}}
 @media(max-width:440px){.grid{grid-template-columns:1fr}.topright span{display:none}}
+
+/* Owner mobile-first menu and no page-level horizontal overflow */
+html,body{max-width:100%;overflow-x:hidden}
+.app,.layout,.main,.sidebar,#pageContent{min-width:0;max-width:100%}
+.main{overflow-x:hidden}
+.table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;table-layout:auto}
+th,td{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+input,select,textarea{max-width:100%;min-width:0}
+.layout{grid-template-columns:230px minmax(0,1fr)}
+.nav button{white-space:normal;overflow-wrap:anywhere}
+.nav button.sales-menu,.nav button.active{background:#B8860B;color:#fff}
+.app.menu-view .layout{display:block;min-height:calc(100vh - 66px)}
+.app.menu-view .sidebar{min-height:calc(100vh - 66px);padding:22px 16px;background:#f3f6fa;border:0}
+.app.menu-view .side-label{display:block;color:#64748b;padding:0 2px 12px}
+.app.menu-view .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:760px;margin:0 auto}
+.app.menu-view .nav button{min-height:54px;padding:14px 12px;border:1px solid #d7e0ec;border-radius:12px;background:#fff;color:#172b4d;text-align:center;font-weight:700}
+.app.menu-view .nav button.sales-menu{background:#B8860B;color:#fff;border-color:#9b7109}
+.app.menu-view .main{display:none}
+.app.section-view .layout{display:block;min-height:calc(100vh - 66px)}
+.app.section-view .sidebar{display:none}
+.app.section-view .main{display:block;width:100%;padding:clamp(12px,3vw,28px)}
+@media(max-width:520px){.topbar{height:auto;min-height:60px;padding:8px 10px;gap:8px}.topbrand{font-size:14px;letter-spacing:1px}.topbrand img{width:32px;height:32px}.topright{gap:6px}.topright .btn{padding:9px 10px;font-size:12px}.app.menu-view .nav{grid-template-columns:1fr}.app.menu-view .sidebar{padding:16px 12px}.main{padding:12px}.welcome{display:block}.welcome .pill{display:inline-block;margin-top:8px}.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -71,12 +94,12 @@ h2{margin:0 0 7px;font-size:25px}.sub{margin:0;color:var(--muted);font-size:14px
 
 <div class="app hidden" id="app">
 <header class="topbar"><div class="topbrand"><img src="./assets/ndaba-mark.svg" alt="">NDABA POS</div>
-<div class="topright"><span id="userLabel"></span><button class="btn secondary hidden" id="managerReviewBtn" type="button">Till review</button><button class="btn secondary" id="signOut">Sign out</button></div></header>
+<div class="topright"><span id="userLabel"></span><button class="btn secondary hidden" id="backToMenu" type="button">Menu</button><button class="btn secondary hidden" id="managerReviewBtn" type="button">Till review</button><button class="btn secondary" id="signOut">Sign out</button></div></header>
 <div class="layout">
 <aside class="sidebar"><div class="side-label">OWNER MENU</div><nav class="nav" id="nav">
-<button class="active" data-page="dashboard">Dashboard</button><button data-page="products">Products</button>
+<button class="active sales-menu" data-page="sales">Sales</button><button data-page="products">Products</button>
 <button data-page="stock">Stock</button><button data-page="branches">Branches</button><button data-page="cashiers">Staff Management</button>
-<button data-page="sales">Sales</button><button data-page="till">Till Management</button><button data-page="expenses">Expenses</button><button data-page="reports">Reports</button>
+<button data-page="till">Till Management</button><button data-page="expenses">Expenses</button><button data-page="reports">Reports</button>
 <button data-page="subscription">Subscription</button><button data-page="settings">Business Settings</button>
 </nav></aside>
 <main class="main">
@@ -140,7 +163,7 @@ $("userLabel").textContent=user.email||"";
 $("nav").style.display="";document.querySelector(".side-label").textContent="OWNER MENU";
 document.querySelector(".welcome .pill").textContent="Owner area";
 $("authWrap").classList.add("hidden");$("app").classList.remove("hidden");
-await showPage("dashboard");return;
+showMenu();return;
 }
 const {data:staff,error:staffError}=await client.from("staff").select("id,business_id,branch_id,full_name,staff_code,staff_role,is_active,can_use_pos").eq("auth_user_id",user.id).maybeSingle();
 if(staffError||!staff||!staff.is_active||!staff.can_use_pos){
@@ -172,11 +195,17 @@ reports:{title:"Reports",desc:"Business performance and financial reports."},
 subscription:{title:"Subscription",desc:"Your POS subscription and access status."},
 settings:{title:"Business Settings",desc:"Business profile and receipt details."}
 };
+function showMenu(){
+  $("app").classList.add("menu-view");$("app").classList.remove("section-view");
+  $("backToMenu").classList.add("hidden");$("pageTitle").textContent="Owner Menu";
+}
+$("backToMenu").onclick=showMenu;
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b)showPage(b.dataset.page);});
 $("managerReviewBtn").onclick=async()=>{if(currentStaffId&&currentRole==="manager"){managerReviewOpen=!managerReviewOpen;if(managerReviewOpen){$("managerReviewBtn").textContent="Back to till";await managerTillReviewPage();}else{$("managerReviewBtn").textContent="Till review";await staffWorkspace();}}};
 async function showPage(page){
 if(currentStaffId){appMessage("Staff use the till workspace opened after staff sign-in.");return;}
 if(!pages[page])return;
+$("app").classList.remove("menu-view");$("app").classList.add("section-view");$("backToMenu").classList.remove("hidden");
 document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
 $("pageTitle").textContent=pages[page].title;appMessage("Loading…");
 $("pageContent").innerHTML='<section class="panel"><p>'+esc(pages[page].desc)+'</p></section>';
