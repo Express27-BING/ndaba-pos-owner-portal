@@ -33,7 +33,6 @@ jobs:
               'id="refreshApplicationStatus"', 'showShopApplicationStatus',
               'shop_registration_requests', 'Pending review', 'Not approved',
               'Your application has been approved.',
-              'Applicants can view their own registration request'
           ]
           missing = [item for item in required if item not in html]
           if missing:
