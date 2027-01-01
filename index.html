@@ -246,6 +246,21 @@ input,select,textarea{max-width:100%;min-width:0}
 <button class="btn full" id="showRegistration">Register Your Shop</button>
 <button class="btn full secondary" id="showExistingOwner">Existing Shop Owner? Sign In</button>
 </section>
+<section id="applicationStatus" class="hidden">
+<p id="applicationStatusIntro">Your shop application is being reviewed. You do not need to register again.</p>
+<div class="panel" style="margin:14px 0">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <strong id="applicationStatusBadge" class="pill">Pending review</strong>
+    <span id="applicationSubmittedAt" class="status"></span>
+  </div>
+  <h3 id="applicationStatusBusiness" style="margin:14px 0 6px">Your shop application</h3>
+  <p id="applicationStatusDetail" style="margin:0">We will update this page when your application has been reviewed.</p>
+  <div id="applicationRejectionReason" class="note hidden" style="margin-top:12px"></div>
+</div>
+<button class="btn full" id="refreshApplicationStatus" type="button">Check application status again</button>
+<button class="btn full secondary" id="applicationStatusSignOut" type="button">Sign out</button>
+<div id="applicationStatusFeedback" class="status" role="status"></div>
+</section>
 <section id="application" class="hidden">
 <p>Your email is verified. Check and correct your shop details, then submit your application for Super Admin review.</p>
 <label for="appBusinessName">Shop / Business Name</label><input id="appBusinessName" autocomplete="organization" maxlength="120" placeholder="Enter your business name">
@@ -435,7 +450,7 @@ async function submitShopRegistration(user,details){
   return true;
 }
 let currentBusinessId=null, currentBusinessName="", currentRole="", currentUser=null, currentStaffId=null, currentStaffName="", currentStaffBranchId=null, managerReviewOpen=false;
-function authShow(which){["welcome","application","registration","login","staffLogin","forgot","newPassword"].forEach(id=>$(id).classList.toggle("hidden",id!==which));const titles={welcome:"Welcome to Ndaba POS",application:"Complete Shop Application",registration:"Register Your Shop",login:"Owner sign in",staffLogin:"Staff sign in",forgot:"Reset password",newPassword:"Choose a new password"};if($("authHeading"))$("authHeading").textContent=titles[which]||"Ndaba POS";}
+function authShow(which){["welcome","applicationStatus","application","registration","login","staffLogin","forgot","newPassword"].forEach(id=>$(id).classList.toggle("hidden",id!==which));const titles={welcome:"Welcome to Ndaba POS",applicationStatus:"Shop Application Status",application:"Complete Shop Application",registration:"Register Your Shop",login:"Owner sign in",staffLogin:"Staff sign in",forgot:"Reset password",newPassword:"Choose a new password"};if($("authHeading"))$("authHeading").textContent=titles[which]||"Ndaba POS";}
 function authMessage(t){$("authStatus").textContent=t;}
 $("showStaffLogin").onclick=e=>{e.preventDefault();authShow("staffLogin");authMessage("");};
 $("showOwnerLogin").onclick=e=>{e.preventDefault();authShow("login");authMessage("");};
@@ -465,11 +480,76 @@ $("staffPinLogin").value="";await loadBusiness(sessionData.user);
 }catch(err){authMessage("Staff sign-in failed. Check your connection and try again.");}
 finally{btn.disabled=false;}
 };
+async function showShopApplicationStatus(user){
+  const feedback=$("applicationStatusFeedback");
+  feedback.textContent="Checking your application…";
+  const {data,error}=await client.from("shop_registration_requests")
+    .select("id,business_name,status,rejection_reason,created_at,reviewed_at,approved_business_id")
+    .eq("auth_user_id",user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(error){
+    $("applicationStatusIntro").textContent="We could not retrieve your application status just now.";
+    $("applicationStatusBadge").textContent="Status unavailable";
+    $("applicationStatusBusiness").textContent="Application status";
+    $("applicationStatusDetail").textContent="Please check your internet connection and try again.";
+    $("applicationSubmittedAt").textContent="";
+    $("applicationRejectionReason").classList.add("hidden");
+    feedback.textContent=error.message||"Please try again.";
+    authShow("applicationStatus");
+    return true;
+  }
+  if(!data){feedback.textContent="No submitted application was found for this account.";return false;}
+  currentUser=user;
+  const submitted=data.created_at?new Date(data.created_at).toLocaleString():"";
+  $("applicationStatusBusiness").textContent=data.business_name||"Your shop application";
+  $("applicationSubmittedAt").textContent=submitted?"Submitted: "+submitted:"";
+  $("applicationRejectionReason").classList.add("hidden");
+  if(data.status==="pending"){
+    $("applicationStatusIntro").textContent="Your shop application is waiting for Super Admin review. You do not need to register again.";
+    $("applicationStatusBadge").textContent="Pending review";
+    $("applicationStatusDetail").textContent="We will update your application here after it has been reviewed. Please check again later.";
+  }else if(data.status==="rejected"){
+    $("applicationStatusIntro").textContent="Your shop application was not approved.";
+    $("applicationStatusBadge").textContent="Not approved";
+    $("applicationStatusDetail").textContent="Please contact Ndaba POS support if you need clarification. Do not submit another registration for the same shop.";
+    if(data.rejection_reason){
+      $("applicationRejectionReason").textContent="Reason provided: "+data.rejection_reason;
+      $("applicationRejectionReason").classList.remove("hidden");
+    }
+  }else if(data.status==="approved"){
+    $("applicationStatusIntro").textContent="Your application has been approved.";
+    $("applicationStatusBadge").textContent="Approved";
+    $("applicationStatusDetail").textContent="Your shop access is being prepared. Please check again shortly. If this message remains, contact Ndaba POS support.";
+  }else{
+    $("applicationStatusIntro").textContent="Your application has been received.";
+    $("applicationStatusBadge").textContent=String(data.status||"Received");
+    $("applicationStatusDetail").textContent="Please contact Ndaba POS support if you need assistance.";
+  }
+  feedback.textContent="";
+  authShow("applicationStatus");
+  return true;
+}
+$("refreshApplicationStatus").onclick=async()=>{
+  const btn=$("refreshApplicationStatus");btn.disabled=true;
+  try{
+    const {data:{session}}=await client.auth.getSession();
+    if(!session?.user){authShow("login");authMessage("Please sign in to check your application.");return;}
+    const {data:memberships,error}=await client.from("business_members").select("business_id,role").eq("user_id",session.user.id);
+    if(!error&&(memberships||[]).some(x=>x.role==="owner")){
+      await loadBusiness(session.user);return;
+    }
+    await showShopApplicationStatus(session.user);
+  }catch(err){$("applicationStatusFeedback").textContent="Could not refresh the status. Please try again.";}
+  finally{btn.disabled=false;}
+};
+$("applicationStatusSignOut").onclick=async()=>{
+  await client.auth.signOut();currentUser=null;authShow("welcome");
+  authMessage("You have signed out.");
+};
 async function loadBusiness(user){
 const {data,error}=await client.from("business_members").select("business_id,role,businesses(name,currency_code)").eq("user_id",user.id);
 if(error){authMessage("Signed in, but could not load your business: "+error.message);return;}
 const membership=(data||[]).find(x=>OWNER_APP_MODE?x.role==="owner":["owner","admin"].includes(x.role));
-if(OWNER_APP_MODE&&!membership){await client.auth.signOut();authMessage("This app is for shop owners only. Sign in with an owner account for a registered business.");return;}
+if(OWNER_APP_MODE&&!membership){const shown=await showShopApplicationStatus(user);if(shown)return;await client.auth.signOut();authMessage("This app is for shop owners only. Sign in with an owner account for a registered business.");return;}
 if(membership){
 currentUser=user;try{ownerLanguage=localStorage.getItem(LANGUAGE_KEY+"_"+user.id)||ownerLanguage;}catch(e){}applyOwnerLanguage(ownerLanguage);currentStaffId=null;currentStaffName="";currentBusinessId=membership.business_id;currentRole=membership.role;
 currentBusinessName=membership.businesses?.name||"Your business";
