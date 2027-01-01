@@ -129,6 +129,33 @@ input,select,textarea{max-width:100%;min-width:0}
 }
 @media(max-width:360px){.product-detail-grid{grid-template-columns:minmax(0,1fr)}}
 
+
+/* Goods receipts: colour-coded desktop table and fully labelled mobile cards */
+.goods-receipts-table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;background:#fff;font-size:13px}
+.goods-receipts-table thead th{background:#17345f;color:#fff;padding:14px 11px;text-align:left;font-size:12px;font-weight:800;letter-spacing:.25px;border-bottom:3px solid #c6a15b;white-space:nowrap}
+.goods-receipts-table thead th:nth-child(5),.goods-receipts-table thead th:nth-child(6){background:#234b78}
+.goods-receipts-table tbody td{padding:13px 11px;border-bottom:1px solid #e3eaf2;color:#24364d;vertical-align:middle;line-height:1.4}
+.goods-receipts-table tbody tr:nth-child(even){background:#f2f6fb}
+.goods-receipts-table tbody tr:hover{background:#e8f1fc}
+.goods-receipts-table tbody td:first-child{font-weight:750;color:#17345f}
+.goods-receipts-table tbody td:nth-child(5){font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.receipt-status{display:inline-block;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:800;text-transform:capitalize;white-space:nowrap}
+.receipt-status.is-posted{background:#e5f5eb;color:#176b35}
+.receipt-status.is-draft{background:#fff4d8;color:#805b08}
+.goods-receipts-mobile{display:none;gap:12px;margin-top:12px}
+.receipt-card{min-width:0;padding:14px;border:1px solid #dbe3ed;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(23,43,77,.05)}
+.receipt-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:11px;margin-bottom:10px;border-bottom:2px solid #c6a15b}
+.receipt-card-head strong{min-width:0;color:#17345f;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.receipt-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.receipt-detail-grid>div{min-width:0;border:1px solid #dce5f0;border-radius:9px;overflow:hidden;background:#fff}
+.receipt-detail-grid small{display:block;padding:7px 9px;background:#e8eff8;color:#24466f;font-size:11px;font-weight:800}
+.receipt-detail-grid strong{display:block;padding:9px;color:#172b4d;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.receipt-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.receipt-card-actions .btn{flex:1 1 120px;margin:0}
+.receipt-readonly{font-size:12px;font-weight:700;color:#64748b}
+@media(max-width:650px){.goods-receipts-desktop{display:none}.goods-receipts-mobile{display:grid}}
+@media(max-width:360px){.receipt-detail-grid{grid-template-columns:minmax(0,1fr)}}
+
 </style>
 </head>
 <body>
@@ -812,14 +839,24 @@ async function stockPage(){
       <td>${esc(x.reason||"—")}</td>
     </tr>`;
   }).join("");
-  const receiptRows=receipts.map(r=>`<tr><td>${esc(r.receipt_number)}</td><td>${esc(r.suppliers?.name||"—")}</td><td>${esc(r.branches?.name||"—")}</td><td>${new Date(r.received_at).toLocaleDateString()}</td><td>${money(r.invoice_total)}</td><td><span class="pill">${esc(r.status)}</span></td><td><button type="button" class="btn secondary view-receipt" data-id="${esc(r.id)}" style="padding:7px 10px;margin:2px">View</button>${r.status==="draft"?`<button type="button" class="btn post-receipt" data-id="${esc(r.id)}" style="padding:7px 10px;margin:2px">Post to stock</button>`:'<span class="status">Read only</span>'}</td></tr>`).join("");
+  const receiptRows=receipts.map(r=>`<tr><td>${esc(r.receipt_number)}</td><td>${esc(r.suppliers?.name||"—")}</td><td>${esc(r.branches?.name||"—")}</td><td>${new Date(r.received_at).toLocaleDateString()}</td><td>${money(r.invoice_total)}</td><td><span class="receipt-status ${String(r.status).toLowerCase()==="posted"?"is-posted":"is-draft"}">${esc(r.status)}</span></td><td><button type="button" class="btn secondary view-receipt" data-id="${esc(r.id)}" style="padding:7px 10px;margin:2px">View</button>${r.status==="draft"?`<button type="button" class="btn post-receipt" data-id="${esc(r.id)}" style="padding:7px 10px;margin:2px">Post to stock</button>`:'<span class="status">Read only</span>'}</td></tr>`).join("");
+  const receiptCards=receipts.map(r=>`<article class="receipt-card">
+    <div class="receipt-card-head"><strong>${esc(r.receipt_number)}</strong><span class="receipt-status ${String(r.status).toLowerCase()==="posted"?"is-posted":"is-draft"}">${esc(r.status)}</span></div>
+    <div class="receipt-detail-grid">
+      <div><small>Supplier</small><strong>${esc(r.suppliers?.name||"—")}</strong></div>
+      <div><small>Branch</small><strong>${esc(r.branches?.name||"—")}</strong></div>
+      <div><small>Date</small><strong>${new Date(r.received_at).toLocaleDateString()}</strong></div>
+      <div><small>Total</small><strong>${money(r.invoice_total)}</strong></div>
+    </div>
+    <div class="receipt-card-actions"><button type="button" class="btn secondary view-receipt" data-id="${esc(r.id)}">View receipt</button>${r.status==="draft"?`<button type="button" class="btn post-receipt" data-id="${esc(r.id)}">Post to stock</button>`:'<span class="receipt-readonly">Read only · Posted receipt</span>'}</div>
+  </article>`).join("");
 
   const today=new Date().toISOString().slice(0,10);
   const receiptNo="GR-"+today.replaceAll("-","")+"-"+String(Date.now()).slice(-5);
   $("pageContent").innerHTML=`
   <section class="panel" style="margin-bottom:16px">
     <h3>Receive goods</h3>
-    <p>Record supplier deliveries here. Enter quantities in cartons or the product's configured purchase pack. The system converts them into individual stock units when the receipt is posted.</p>
+    <p>Record supplier deliveries here. Enter quantities in packs or the product's configured purchase pack. The system converts them into individual stock units when the receipt is posted.</p>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px">
       <div><label for="grSupplier">Supplier *</label><select id="grSupplier" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose supplier</option>${supplierOptions}</select><div style="display:flex;gap:6px;margin-top:7px"><input id="grNewSupplier" placeholder="Add new supplier name" maxlength="120" style="padding:9px"><button type="button" class="btn secondary" id="grAddSupplier" style="padding:8px 10px;white-space:nowrap">Add</button></div></div>
       <div><label for="grBranch">Branch receiving stock *</label><select id="grBranch" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose branch</option>${branchOptions}</select></div>
@@ -839,9 +876,10 @@ async function stockPage(){
     <p class="status">Saving a draft does not change stock. Posting is a separate action and cannot be repeated or edited afterwards.</p>
   </section>
 
-  <section class="panel" style="margin-bottom:16px">
+  <section class="panel goods-receipts-panel" style="margin-bottom:16px">
     <h3>Goods receipts</h3>
-    <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Supplier</th><th>Branch</th><th>Date</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody>${receiptRows||'<tr><td colspan="7" class="empty">No goods receipts have been recorded yet.</td></tr>'}</tbody></table></div>
+    <div class="goods-receipts-desktop table-wrap"><table class="goods-receipts-table"><thead><tr><th>Receipt</th><th>Supplier</th><th>Branch</th><th>Date</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody>${receiptRows||'<tr><td colspan="7" class="empty">No goods receipts have been recorded yet.</td></tr>'}</tbody></table></div>
+    <div class="goods-receipts-mobile">${receiptCards||'<div class="empty">No goods receipts have been recorded yet.</div>'}</div>
   </section>
   ${currentRole==="owner"?`<section class="panel" style="margin-bottom:16px">
     <h3>Stock adjustment</h3>
