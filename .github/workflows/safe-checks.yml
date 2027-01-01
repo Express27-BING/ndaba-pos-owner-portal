@@ -1,0 +1,41 @@
+name: Owner Portal - Safe Checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  owner-portal-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+      - name: Check owner registration and profile implementation
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          
+          class Checker(HTMLParser):
+              pass
+          
+          html = Path('index.html').read_text(encoding='utf-8')
+          Checker().feed(html)
+          required = ['Owner Details', 'owner_profiles', 'submitShopRegistration', 'shop-registration', 'owner_full_name']
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit('Missing owner portal requirements: ' + ', '.join(missing))
+          migrations = [Path('database/owner_profiles_migration.sql'), Path('database/owner_profiles_privilege_hardening.sql')]
+          for path in migrations:
+              if not path.is_file():
+                  raise SystemExit(f'Missing migration: {path}')
+          sql = '\n'.join(path.read_text(encoding='utf-8') for path in migrations)
+          for item in ['owner_profiles', 'ENABLE ROW LEVEL SECURITY', 'REVOKE ALL']:
+              if item.lower() not in sql.lower():
+                  raise SystemExit('Missing database safeguard: ' + item)
+          print('Owner Portal static checks passed.')
+          PY
