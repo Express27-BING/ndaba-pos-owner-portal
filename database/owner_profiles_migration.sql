@@ -9,7 +9,7 @@ create table if not exists public.owner_profiles (
 );
 
 alter table public.owner_profiles enable row level security;
-revoke all on public.owner_profiles from anon;
+revoke all on public.owner_profiles from anon, authenticated;
 grant select, insert, update on public.owner_profiles to authenticated;
 
 drop policy if exists "Owners can view their own profile" on public.owner_profiles;
