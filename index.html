@@ -378,7 +378,7 @@ if(OWNER_APP_MODE){
     if(businessName.length<2||businessName.length>120){authMessage("Enter a business name between 2 and 120 characters.");return;}
     if(ownerName.length<2||ownerName.length>120){authMessage("Enter your full name.");return;}
     if(phone.length<5||phone.length>30){authMessage("Enter a valid mobile phone number.");return;}
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){authMessage("Enter a valid email address.");return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authMessage("Enter a valid email address.");return;}
     if(password.length<8){authMessage("Your password must be at least 8 characters.");return;}
     if(password!==confirmPassword){authMessage("The passwords do not match.");return;}
     const btn=$("submitRegistration");btn.disabled=true;authMessage("Creating your secure owner account…");
@@ -2178,7 +2178,7 @@ $("saveBusinessProfile").onclick=async()=>{
   const email=$("profileEmail").value.trim();
   const rate=Number($("profileTaxRate").value||0);
   if(!name){$("profileSaveMessage").textContent="Enter the registered business name.";return;}
-  if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){$("profileSaveMessage").textContent="Enter a valid business email address.";return;}
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("profileSaveMessage").textContent="Enter a valid business email address.";return;}
   if(!Number.isFinite(rate)||rate<0||rate>100){$("profileSaveMessage").textContent="Tax rate must be between 0 and 100.";return;}
   const btn=$("saveBusinessProfile");btn.disabled=true;$("profileSaveMessage").textContent="Saving business profile…";
   const changes={name,trading_name:$("profileTradingName").value.trim()||null,physical_address:$("profileAddress").value.trim()||null,phone:$("profilePhone").value.trim()||null,email:email||null,tax_enabled:$("profileTaxEnabled").checked,tax_label:$("profileTaxLabel").value.trim()||"VAT",tax_rate:rate};
