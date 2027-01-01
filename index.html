@@ -64,6 +64,7 @@ input,select,textarea{max-width:100%;min-width:0}
 .app.section-view .sidebar{display:none}
 .app.section-view .main{display:block;width:100%;padding:clamp(12px,3vw,28px)}
 @media(max-width:520px){.topbar{height:auto;min-height:60px;padding:8px 10px;gap:8px}.topbrand{font-size:14px;letter-spacing:1px}.topbrand img{width:32px;height:32px}.topright{gap:6px}.topright .btn{padding:9px 10px;font-size:12px}.app.menu-view .nav{grid-template-columns:1fr}.app.menu-view .sidebar{padding:16px 12px}.main{padding:12px}.welcome{display:block}.welcome .pill{display:inline-block;margin-top:8px}.grid{grid-template-columns:1fr}}
+.language-label{font-size:12px;color:var(--muted);white-space:nowrap}.language-select{max-width:118px;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#172B4D;font:inherit;font-size:13px}.app[dir="rtl"]{direction:rtl}.app[dir="rtl"] .topbar,.app[dir="rtl"] .topright{direction:rtl}.app[dir="rtl"] .sidebar,.app[dir="rtl"] .main{text-align:right}.app[dir="rtl"] table th,.app[dir="rtl"] table td{text-align:right}.app[dir="rtl"] input,.app[dir="rtl"] select,.app[dir="rtl"] textarea{text-align:right}@media(max-width:520px){.language-label{display:none}.language-select{max-width:92px;padding:8px 5px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -94,7 +95,7 @@ input,select,textarea{max-width:100%;min-width:0}
 
 <div class="app hidden" id="app">
 <header class="topbar"><div class="topbrand"><img src="./assets/ndaba-mark.svg" alt="">NDABA POS</div>
-<div class="topright"><span id="userLabel"></span><button class="btn secondary hidden" id="backToMenu" type="button">Menu</button><button class="btn secondary hidden" id="managerReviewBtn" type="button">Till review</button><button class="btn secondary" id="signOut">Sign out</button></div></header>
+<div class="topright"><span id="userLabel"></span><label class="language-label" for="languageSelect">Language</label><select id="languageSelect" class="language-select" aria-label="Language"><option value="en">English</option><option value="ar">العربية</option><option value="zh">简体中文</option></select><button class="btn secondary hidden" id="backToMenu" type="button">Menu</button><button class="btn secondary hidden" id="managerReviewBtn" type="button">Till review</button><button class="btn secondary" id="signOut">Sign out</button></div></header>
 <div class="layout">
 <aside class="sidebar"><div class="side-label">OWNER MENU</div><nav class="nav" id="nav">
 <button class="active sales-menu" data-page="sales">Sales</button><button data-page="products">Products</button>
@@ -113,7 +114,47 @@ const SUPABASE_URL = "https://ijspqykluofoqqbadgln.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wz4gGbuQfJ341SdyJj4IPA_CYXCG1qi";
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = id => document.getElementById(id);
+
+const LANGUAGE_KEY="ndaba_owner_language";
+const OWNER_TRANSLATIONS={
+ar:{
+"Owner sign in":"تسجيل دخول المالك","Choose Owner sign in or Staff sign in to continue.":"اختر تسجيل دخول المالك أو الموظف للمتابعة.","Sign in with your shop owner account to manage your business.":"سجّل الدخول بحساب مالك المتجر لإدارة نشاطك التجاري.","Owner email":"البريد الإلكتروني للمالك","Password":"كلمة المرور","Your Supabase account password":"كلمة مرور حسابك","Forgot your password?":"هل نسيت كلمة المرور؟","Staff sign in with Staff Code and PIN":"دخول الموظف برمز الموظف ورقم PIN","Menu":"القائمة","Till review":"مراجعة نقطة البيع","Sign out":"تسجيل الخروج","OWNER MENU":"قائمة المالك","Owner area":"مساحة المالك","Loading your business…":"جارٍ تحميل نشاطك التجاري…","Loading dashboard…":"جارٍ تحميل لوحة المعلومات…","Sales":"المبيعات","Products":"المنتجات","Stock":"المخزون","Stock Counting":"جرد المخزون","Branches":"الفروع","Branch Management":"إدارة الفروع","Staff Management":"إدارة الموظفين","Till Management":"إدارة نقطة البيع","Expenses":"المصروفات","Reports":"التقارير","Subscription":"الاشتراك","Business Settings":"إعدادات النشاط التجاري","Owner Menu":"قائمة المالك","Your business overview.":"نظرة عامة على نشاطك التجاري.","View the products registered for this business.":"عرض المنتجات المسجلة لهذا النشاط التجاري.","Stock balances and stock control.":"أرصدة المخزون والتحكم فيه.","Count physical stock by branch, review differences and post approved adjustments.":"عدّ المخزون الفعلي حسب الفرع، وراجع الفروقات واعتمد التسويات.","View your business branches and their assigned staff.":"عرض فروع نشاطك التجاري والموظفين المعينين بها.","Create and manage Manager and Cashier accounts.":"إنشاء وإدارة حسابات المديرين وأمناء الصندوق.","Review till sessions and cash declarations.":"مراجعة جلسات نقطة البيع وإقرارات النقدية.","Record and review business expenses.":"تسجيل مصروفات النشاط التجاري ومراجعتها.","Business performance and financial reports.":"تقارير أداء النشاط التجاري والتقارير المالية.","Your POS subscription and access status.":"اشتراك نظام نقطة البيع وحالة الوصول.","Business profile and receipt details.":"ملف النشاط التجاري وتفاصيل الإيصال.","Loading…":"جارٍ التحميل…","Language":"اللغة","Save":"حفظ","Cancel":"إلغاء","Close":"إغلاق","Open":"فتح","Search":"بحث","Add":"إضافة","Edit":"تعديل","Delete":"حذف","Update":"تحديث","Submit":"إرسال","Back":"رجوع","Refresh":"تحديث","No data available.":"لا توجد بيانات متاحة."
+},
+zh:{
+"Owner sign in":"业主登录","Choose Owner sign in or Staff sign in to continue.":"请选择业主登录或员工登录以继续。","Sign in with your shop owner account to manage your business.":"使用店铺业主账户登录以管理您的业务。","Owner email":"业主邮箱","Password":"密码","Your Supabase account password":"您的账户密码","Forgot your password?":"忘记密码？","Staff sign in with Staff Code and PIN":"使用员工代码和 PIN 登录","Menu":"菜单","Till review":"收银台审核","Sign out":"退出登录","OWNER MENU":"业主管理菜单","Owner area":"业主区域","Loading your business…":"正在加载您的业务…","Loading dashboard…":"正在加载仪表板…","Sales":"销售","Products":"商品","Stock":"库存","Stock Counting":"库存盘点","Branches":"分店","Branch Management":"分店管理","Staff Management":"员工管理","Till Management":"收银台管理","Expenses":"费用","Reports":"报表","Subscription":"订阅","Business Settings":"业务设置","Owner Menu":"业主菜单","Your business overview.":"您的业务概览。","View the products registered for this business.":"查看此业务登记的商品。","Stock balances and stock control.":"库存余额和库存管理。","Count physical stock by branch, review differences and post approved adjustments.":"按分店盘点实物库存，检查差异并过账已批准的调整。","View your business branches and their assigned staff.":"查看您的业务分店及其分配的员工。","Create and manage Manager and Cashier accounts.":"创建和管理经理及收银员账户。","Review till sessions and cash declarations.":"查看收银台班次和现金申报。","Record and review business expenses.":"记录并查看业务费用。","Business performance and financial reports.":"业务绩效和财务报表。","Your POS subscription and access status.":"您的 POS 订阅和访问状态。","Business profile and receipt details.":"业务资料和收据详情。","Loading…":"加载中…","Language":"语言","Save":"保存","Cancel":"取消","Close":"关闭","Open":"打开","Search":"搜索","Add":"添加","Edit":"编辑","Delete":"删除","Update":"更新","Submit":"提交","Back":"返回","Refresh":"刷新","No data available.":"暂无数据。"
+}
+};
+let ownerLanguage="en";
+function translateOwnerDocument(){
+ const dict=OWNER_TRANSLATIONS[ownerLanguage]||{},reverse={};
+ Object.keys(dict).forEach(k=>reverse[dict[k]]=k);
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let node;while((node=walker.nextNode())){
+  const current=node.nodeValue;if(!current||!current.trim())continue;
+  const leading=current.match(/^\s*/)?.[0]||"",trailing=current.match(/\s*$/)?.[0]||"";
+  const core=current.slice(leading.length,current.length-trailing.length),english=reverse[core]||core;
+  if(dict[english])node.nodeValue=leading+dict[english]+trailing;
+ }
+ document.querySelectorAll("input[placeholder],textarea[placeholder],button[aria-label],select[aria-label]").forEach(el=>{
+  const attr=el.hasAttribute("placeholder")?"placeholder":"aria-label",val=el.getAttribute(attr),english=reverse[val]||val;
+  if(dict[english])el.setAttribute(attr,dict[english]);
+ });
+}
+function applyOwnerLanguage(lang){
+ ownerLanguage=OWNER_TRANSLATIONS[lang]?lang:"en";
+ try{localStorage.setItem(LANGUAGE_KEY,ownerLanguage);}catch(e){}
+ const root=$("app");if(root){root.dir=ownerLanguage==="ar"?"rtl":"ltr";root.lang=ownerLanguage==="zh"?"zh-CN":ownerLanguage;}
+ document.documentElement.lang=ownerLanguage==="zh"?"zh-CN":ownerLanguage;
+ document.documentElement.dir=ownerLanguage==="ar"?"rtl":"ltr";
+ const select=$("languageSelect");if(select&&select.value!==ownerLanguage)select.value=ownerLanguage;
+ translateOwnerDocument();
+}
+try{ownerLanguage=localStorage.getItem(LANGUAGE_KEY)||"en";}catch(e){}
+
 const OWNER_APP_MODE = new URLSearchParams(location.search).get("app") === "owner";
+applyOwnerLanguage(ownerLanguage);
+const ownerLanguageObserver=new MutationObserver(()=>{if(ownerLanguage!=="en")translateOwnerDocument();});
+ownerLanguageObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
 if(OWNER_APP_MODE){
   $("intro").textContent="Sign in with your shop owner account to manage your business.";
   $("showStaffLogin").style.display="none";
@@ -201,6 +242,8 @@ function showMenu(){
   $("backToMenu").classList.add("hidden");$("pageTitle").textContent="Owner Menu";
 }
 $("backToMenu").onclick=showMenu;
+$("languageSelect").value=ownerLanguage;
+$("languageSelect").onchange=e=>applyOwnerLanguage(e.target.value);
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b)showPage(b.dataset.page);});
 $("managerReviewBtn").onclick=async()=>{if(currentStaffId&&currentRole==="manager"){managerReviewOpen=!managerReviewOpen;if(managerReviewOpen){$("managerReviewBtn").textContent="Back to till";await managerTillReviewPage();}else{$("managerReviewBtn").textContent="Till review";await staffWorkspace();}}};
 async function showPage(page){
