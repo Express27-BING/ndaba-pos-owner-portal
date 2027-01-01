@@ -133,7 +133,7 @@ function translateOwnerDocument(){
   const current=node.nodeValue;if(!current||!current.trim())continue;
   const leading=current.match(/^\s*/)?.[0]||"",trailing=current.match(/\s*$/)?.[0]||"";
   const core=current.slice(leading.length,current.length-trailing.length),english=reverse[core]||core;
-  if(dict[english])node.nodeValue=leading+dict[english]+trailing;
+  if(dict[english]){const translated=leading+dict[english]+trailing;if(translated!==current)node.nodeValue=translated;}
  }
  document.querySelectorAll("input[placeholder],textarea[placeholder],button[aria-label],select[aria-label]").forEach(el=>{
   const attr=el.hasAttribute("placeholder")?"placeholder":"aria-label",val=el.getAttribute(attr),english=reverse[val]||val;
