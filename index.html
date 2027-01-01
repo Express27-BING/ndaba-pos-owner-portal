@@ -129,30 +129,38 @@ ar:{"Registered business name":"اسم النشاط التجاري المسجل"
 zh:{"Registered business name":"注册企业名称","Trading name":"营业名称","Business phone":"企业电话","Business email":"企业邮箱","Physical business address":"企业实际地址","Business profile":"企业资料","Save business profile":"保存企业资料","Tax settings":"税务设置","Enable tax on sales":"启用销售税","Tax name":"税种名称","Tax rate (%)":"税率（%）","Till automatic closing":"收银台自动关闭","Business closing time":"营业结束时间","Enable automatic till closing":"启用收银台自动关闭","Stock overview":"库存概览","Stock receiving":"库存收货","Receive stock":"收货","Supplier":"供应商","Purchase price":"采购价格","Pack":"包装","Unit":"单位","Product name":"商品名称","Barcode":"条码","SKU":"商品编码","Selling price":"售价","Cost price":"成本价","Quantity":"数量","Branch":"分店","Select branch":"选择分店","Save changes":"保存更改","No products found":"未找到商品","Add product":"添加商品","Start stock count":"开始库存盘点","Expected quantity":"预期数量","Actual quantity":"实际数量","Variance":"差异","Submit count":"提交盘点","Approve and post":"批准并入账","Investigation note":"调查备注","Add note":"添加备注","Cancel count":"取消盘点","Sales summary":"销售汇总","Payment method summary":"付款方式汇总","Best-selling products":"畅销商品","Business expenses":"企业费用","Profit and loss":"损益","Completed sales":"已完成销售","Report notes":"报表说明","Period":"期间","Today":"今天","Last 7 days":"最近 7 天","This month":"本月","All available history":"所有可用记录","Sales total":"销售总额","Completed transactions":"已完成交易","Average sale value":"平均销售额","Payment method":"付款方式","Amount applied":"已支付金额","Product":"商品","Quantity sold":"售出数量","Sales value":"销售额","Receipt":"收据","Date":"日期","Status":"状态","Actions":"操作","Name":"名称","Email":"电子邮箱","Phone":"电话","Address":"地址","Active":"启用","Inactive":"停用","Manager":"经理","Cashier":"收银员","Owner":"业主","Staff Code":"员工代码","Four-digit PIN":"四位数 PIN","Open till":"开启收银台","Close till":"关闭收银台","Opening cash":"期初现金","Closing cash":"期末现金","Cash declaration":"现金申报","Reason":"原因","Notes":"备注","Save":"保存","Cancel":"取消","Edit":"编辑","Add":"添加","Search":"搜索","Refresh":"刷新","Loading":"加载中","No data available.":"暂无可用数据。"}
 };
 let ownerLanguage="en";
+const ownerOriginalTextNodes=new WeakMap();
+const ownerOriginalAttributes=new WeakMap();
 function translateOwnerDocument(){
- const dict=OWNER_TRANSLATIONS[ownerLanguage]||{},terms=OWNER_TERMS[ownerLanguage]||{},all={...dict,...terms},reverse={};
- Object.keys(all).forEach(k=>reverse[all[k]]=k);
+ const dict=OWNER_TRANSLATIONS[ownerLanguage]||{},terms=OWNER_TERMS[ownerLanguage]||{},all={...dict,...terms};
  const keys=Object.keys(all).sort((a,b)=>b.length-a.length);
  const translate=value=>{
   if(!value)return value;
-  let source=reverse[value]||value;
-  if(all[source])return all[source];
+  if(all[value])return all[value];
+  let output=value;
   for(const key of keys){
-   const escaped=key.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\$&");
-   source=source.replace(new RegExp("(^|[^A-Za-z0-9_])"+escaped+"(?=$|[^A-Za-z0-9_])","g"),(match,prefix)=>prefix+all[key]);
+   const escaped=key.replace(/[.*+?^${}()|[\\]\\]/g,"\\$&");
+   output=output.replace(new RegExp("(^|[^A-Za-z0-9_])"+escaped+"(?=$|[^A-Za-z0-9_])","g"),(match,prefix)=>prefix+all[key]);
   }
-  return source;
+  return output;
  };
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  let node;while((node=walker.nextNode())){
   const current=node.nodeValue;if(!current||!current.trim())continue;
-  const leading=current.match(/^\\s*/)?.[0]||"",trailing=current.match(/\\s*$/)?.[0]||"";
-  const core=current.slice(leading.length,current.length-trailing.length);
+  if(!ownerOriginalTextNodes.has(node))ownerOriginalTextNodes.set(node,current);
+  const original=ownerOriginalTextNodes.get(node);
+  const leading=original.match(/^\\s*/)?.[0]||"",trailing=original.match(/\\s*$/)?.[0]||"";
+  const core=original.slice(leading.length,original.length-trailing.length);
   const translated=leading+translate(core)+trailing;
   if(translated!==current)node.nodeValue=translated;
  }
  document.querySelectorAll("input[placeholder],textarea[placeholder],button[aria-label],select[aria-label]").forEach(el=>{
-  for(const attr of ["placeholder","aria-label"]){if(el.hasAttribute(attr)){const val=el.getAttribute(attr),translated=translate(val);if(translated!==val)el.setAttribute(attr,translated);}}
+  for(const attr of ["placeholder","aria-label"]){
+   if(!el.hasAttribute(attr))continue;
+   let values=ownerOriginalAttributes.get(el);if(!values){values={};ownerOriginalAttributes.set(el,values);}
+   if(values[attr]===undefined)values[attr]=el.getAttribute(attr);
+   const translated=translate(values[attr]);if(translated!==el.getAttribute(attr))el.setAttribute(attr,translated);
+  }
  });
 }
 function applyOwnerLanguage(lang){
