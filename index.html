@@ -429,7 +429,7 @@ const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location
 $("sendReset").disabled=false;authMessage(error?error.message:"Password-reset email sent. Open the email and follow its link.");};
 $("loginBtn").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){authMessage("Enter your email and password.");return;}
 $("loginBtn").disabled=true;authMessage("Signing in…");const {data,error}=await client.auth.signInWithPassword({email,password});$("loginBtn").disabled=false;
-if(error){authMessage(error.message);return;}await loadBusiness(data.user);};
+if(error){authMessage(error.message);return;}if(OWNER_APP_MODE&&data.user?.user_metadata?.ndaba_shop_registration){await submitShopRegistration(data.user,data.user.user_metadata.ndaba_shop_registration);return;}await loadBusiness(data.user);};
 $("staffLoginBtn").onclick=async()=>{
 if(OWNER_APP_MODE){authMessage("Staff sign-in is not available in the Owner App.");return;}
 const staffCode=$("staffCodeLogin").value.trim().toUpperCase(),pin=$("staffPinLogin").value;
