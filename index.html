@@ -98,7 +98,7 @@ input,select,textarea{max-width:100%;min-width:0}
 <div class="layout">
 <aside class="sidebar"><div class="side-label">OWNER MENU</div><nav class="nav" id="nav">
 <button class="active sales-menu" data-page="sales">Sales</button><button data-page="products">Products</button>
-<button data-page="stock">Stock</button><button data-page="branches">Branches</button><button data-page="cashiers">Staff Management</button>
+<button data-page="stock">Stock</button><button data-page="stockCounting">Stock Counting</button><button data-page="branches">Branches</button><button data-page="cashiers">Staff Management</button>
 <button data-page="till">Till Management</button><button data-page="expenses">Expenses</button><button data-page="reports">Reports</button>
 <button data-page="subscription">Subscription</button><button data-page="settings">Business Settings</button>
 </nav></aside>
@@ -186,6 +186,7 @@ const pages={
 dashboard:{title:"Dashboard",desc:"Your business overview."},
 products:{title:"Products",desc:"View the products registered for this business."},
 stock:{title:"Stock",desc:"Stock balances and stock control."},
+stockCounting:{title:"Stock Counting",desc:"Count physical stock by branch, review differences and post approved adjustments."},
 branches:{title:"Branch Management",desc:"View your business branches and their assigned staff."},
 cashiers:{title:"Staff Management",desc:"Create and manage Manager and Cashier accounts."},
 sales:{title:"Sales",desc:"Sales activity and transaction history."},
@@ -213,6 +214,7 @@ if(page==="dashboard")await dashboardPage();
 else if(page==="products")await productsPage();
 else if(page==="cashiers")await cashiersPage();
 else if(page==="stock")await stockPage();
+else if(page==="stockCounting")await stockCountingPage();
  else if(page==="branches")await branchesPage();
 else if(page==="sales")await salesPage();
 else if(page==="till")await tillManagementPage();
@@ -582,6 +584,49 @@ async function cashiersPage(){
     await logAction(id,wasActive?"staff_deactivated":"staff_activated",wasActive?"Staff member deactivated":"Staff member activated",{});
     await cashiersPage();appMessage(wasActive?"Staff member deactivated.":"Staff member activated.");
   });
+}
+
+async function stockCountingPage(){
+  if(!currentBusinessId || !currentUser || currentRole!=="owner"){
+    $("pageContent").innerHTML='<section class="panel"><h3>Access restricted</h3><p>Stock counting in the Owner App is available to the business Owner only.</p></section>'; return;
+  }
+  const [br,cr]=await Promise.all([
+    client.from("branches").select("id,name").eq("business_id",currentBusinessId).eq("is_active",true).order("name"),
+    client.from("stock_counts").select("id,branch_id,status,reference,created_at,submitted_at,posted_at,cancellation_reason").eq("business_id",currentBusinessId).order("created_at",{ascending:false}).limit(40)
+  ]);
+  if(br.error||cr.error){const e=br.error||cr.error;$("pageContent").innerHTML='<section class="panel"><h3>Stock counting could not load</h3><p>'+esc(e.message)+'</p></section>';return;}
+  const branches=br.data||[], branchMap=new Map(branches.map(b=>[b.id,b.name]));
+  const options=branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");
+  const label=v=>String(v||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
+  const rows=(cr.data||[]).map(c=>'<tr><td>'+esc(c.reference)+'</td><td>'+esc(branchMap.get(c.branch_id)||"Branch")+'</td><td><span class="pill">'+esc(label(c.status))+'</span></td><td>'+new Date(c.created_at).toLocaleString()+'</td><td><button type="button" class="btn secondary sc-open" data-id="'+esc(c.id)+'" style="padding:8px 10px">Open</button></td></tr>').join("");
+  $("pageContent").innerHTML='<section class="panel" style="margin-bottom:16px"><h3>Start a physical stock count</h3><p>Choose a branch. Ndaba will create a count list of active products with stock tracking enabled. Enter the physical quantity found on the shelves.</p><label for="scBranch">Branch *</label><select id="scBranch" style="width:100%;padding:13px;border:1px solid #cbd2d9;border-radius:9px"><option value="">Choose branch</option>'+options+'</select><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn" id="scStart" '+(branches.length?"":"disabled")+'>Start stock count</button><span id="scStartMessage" class="status" role="status">'+(branches.length?"":"Create an active branch before starting a stock count.")+'</span></div></section><section class="panel"><h3>Stock count history</h3><div class="table-wrap"><table><thead><tr><th>Reference</th><th>Branch</th><th>Status</th><th>Started</th><th>Action</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="empty">No stock counts have been started yet.</td></tr>')+'</tbody></table></div></section><div id="scDetail" style="margin-top:16px"></div>';
+  $("scStart").onclick=async()=>{const id=$("scBranch").value,msg=$("scStartMessage"),btn=$("scStart");if(!id){msg.textContent="Choose a branch first.";return;}btn.disabled=true;msg.textContent="Creating the stock count…";try{const {data,error}=await client.rpc("start_stock_count",{p_business_id:currentBusinessId,p_branch_id:id});if(error)throw error;if(!data?.success||!data?.stock_count_id)throw new Error("The server did not confirm creation.");await stockCountingPage();await openStockCount(data.stock_count_id);appMessage("Stock count started: "+(data.reference||""));}catch(e){msg.textContent="Could not start stock count: "+(e?.message||"Please try again.");btn.disabled=false;}};
+  document.querySelectorAll(".sc-open").forEach(b=>b.onclick=()=>openStockCount(b.dataset.id));
+}
+async function openStockCount(countId){
+  const host=$("scDetail");if(!host)return;host.innerHTML='<section class="panel"><p>Loading stock count…</p></section>';
+  const {data:c,error:ce}=await client.from("stock_counts").select("id,branch_id,status,reference,created_at,submitted_at,posted_at,cancellation_reason").eq("id",countId).eq("business_id",currentBusinessId).maybeSingle();
+  if(ce||!c){host.innerHTML='<section class="panel"><p>Could not load this stock count: '+esc(ce?.message||"Count not found")+'</p></section>';return;}
+  const [lr,br]=await Promise.all([
+    client.from("stock_count_lines").select("id,product_id,starting_quantity,actual_quantity,counted_at,expected_at_count,variance,investigation_notes,products(name,base_unit_name)").eq("business_id",currentBusinessId).eq("stock_count_id",countId).order("created_at"),
+    client.from("branches").select("name").eq("id",c.branch_id).eq("business_id",currentBusinessId).maybeSingle()
+  ]);
+  if(lr.error){host.innerHTML='<section class="panel"><p>Could not load count products: '+esc(lr.error.message)+'</p></section>';return;}
+  const lines=lr.data||[], complete=lines.length>0&&lines.every(l=>l.actual_quantity!==null);
+  const rows=lines.map(l=>{
+    const done=l.actual_quantity!==null;
+    const qty=!done&&c.status==="in_progress"
+      ?'<div style="min-width:145px"><input class="sc-actual" data-product="'+esc(l.product_id)+'" type="number" min="0" step="any" inputmode="decimal" placeholder="Physical qty" style="padding:9px;margin-bottom:5px"><button type="button" class="btn sc-save-line" data-product="'+esc(l.product_id)+'" style="padding:8px 10px">Save count</button></div>'
+      :esc(done?l.actual_quantity:"—");
+    return '<tr><td>'+esc(l.products?.name||"Product")+'</td><td>'+esc(l.products?.base_unit_name||"units")+'</td><td>'+esc(l.expected_at_count??"Not captured")+'</td><td>'+qty+'</td><td>'+(done?esc(Number(l.variance)>0?"+"+Number(l.variance):Number(l.variance)||0):"—")+'</td><td>'+(l.investigation_notes?'<span class="pill">Note added</span>':"—")+'</td><td>'+(["submitted","under_investigation"].includes(c.status)?'<button type="button" class="btn secondary sc-investigate" data-product="'+esc(l.product_id)+'" style="padding:7px 9px">Add note</button>':"—")+'</td></tr>';
+  }).join("");
+  const canCancel=["in_progress","submitted","under_investigation"].includes(c.status), canApprove=["submitted","under_investigation"].includes(c.status);
+  host.innerHTML='<section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h3>Stock count '+esc(c.reference)+'</h3><p>'+esc(br.data?.name||"Branch")+' · '+new Date(c.created_at).toLocaleString()+'</p></div><span class="pill">'+esc(c.status.replaceAll("_"," "))+'</span></div><p>Expected quantity is captured when you begin counting each product. Enter the physical quantity found. Differences are shown for review before stock is adjusted.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Unit</th><th>Expected at count</th><th>Physical quantity</th><th>Difference</th><th>Investigation</th><th>Review</th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" class="empty">No stock-tracked products were found.</td></tr>')+'</tbody></table></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px">'+(c.status==="in_progress"?'<button type="button" class="btn" id="scSubmit" '+(complete?"": "disabled")+'>Submit completed count</button>':"")+(canApprove?'<button type="button" class="btn" id="scApprove">Approve and post stock adjustments</button>':"")+(canCancel?'<button type="button" class="btn secondary" id="scCancel">Cancel count</button>':"")+'<span id="scDetailMessage" class="status" role="status"></span></div>'+(c.status==="posted"?'<p class="status">This count has been approved and posted. Adjustments are recorded in stock movement history.</p>':"")+(c.status==="cancelled"?'<p class="status">Cancelled: '+esc(c.cancellation_reason||"")+'</p>':"")+'</section>';
+  host.querySelectorAll(".sc-save-line").forEach(b=>b.onclick=async()=>{const pid=b.dataset.product,input=host.querySelector('.sc-actual[data-product="'+pid+'"]'),msg=$("scDetailMessage"),actual=Number(input?.value);if(!input||input.value.trim()===""||!Number.isFinite(actual)||actual<0){msg.textContent="Enter a valid physical quantity of zero or more.";return;}b.disabled=true;msg.textContent="Saving product count…";try{const first=await client.rpc("begin_stock_count_product",{p_business_id:currentBusinessId,p_stock_count_id:countId,p_product_id:pid});if(first.error)throw first.error;const {data,error}=await client.rpc("record_stock_count_line",{p_business_id:currentBusinessId,p_stock_count_id:countId,p_product_id:pid,p_actual_quantity:actual});if(error)throw error;if(!data?.success)throw new Error("The server did not confirm the product count.");await openStockCount(countId);}catch(e){msg.textContent="Could not save this product count: "+(e?.message||"Please try again.");b.disabled=false;}});
+  host.querySelectorAll(".sc-investigate").forEach(b=>b.onclick=async()=>{const note=prompt("Enter an investigation note for this product (at least 3 characters):");if(note===null)return;const msg=$("scDetailMessage");b.disabled=true;msg.textContent="Saving investigation note…";try{const {data,error}=await client.rpc("add_stock_count_investigation_note",{p_business_id:currentBusinessId,p_stock_count_id:countId,p_product_id:b.dataset.product,p_note:note});if(error)throw error;if(!data?.success)throw new Error("The server did not confirm the note.");await openStockCount(countId);}catch(e){msg.textContent="Could not save note: "+(e?.message||"Please try again.");b.disabled=false;}});
+  const submit=$("scSubmit");if(submit)submit.onclick=async()=>{if(!confirm("Submit this completed stock count for final Owner approval?"))return;const msg=$("scDetailMessage");submit.disabled=true;msg.textContent="Submitting stock count…";try{const {data,error}=await client.rpc("submit_stock_count",{p_business_id:currentBusinessId,p_stock_count_id:countId});if(error)throw error;if(!data?.success)throw new Error("The server did not confirm submission.");await stockCountingPage();await openStockCount(countId);}catch(e){msg.textContent="Could not submit count: "+(e?.message||"Please try again.");submit.disabled=false;}};
+  const approve=$("scApprove");if(approve)approve.onclick=async()=>{if(!confirm("Approve and post the stock-count differences? This permanently creates stock adjustments for this branch."))return;const msg=$("scDetailMessage");approve.disabled=true;msg.textContent="Posting approved adjustments…";try{const {data,error}=await client.rpc("approve_and_post_stock_count",{p_business_id:currentBusinessId,p_stock_count_id:countId});if(error)throw error;if(!data?.success)throw new Error("The server did not confirm approval.");await stockCountingPage();await openStockCount(countId);appMessage("Stock count approved and posted. Adjustments posted: "+Number(data.adjustments_posted||0)+".");}catch(e){msg.textContent="Could not approve stock count: "+(e?.message||"Please try again.");approve.disabled=false;}};
+  const cancel=$("scCancel");if(cancel)cancel.onclick=async()=>{const reason=prompt("Why are you cancelling this stock count? (At least 3 characters)");if(reason===null)return;const msg=$("scDetailMessage");cancel.disabled=true;msg.textContent="Cancelling stock count…";try{const {data,error}=await client.rpc("cancel_stock_count",{p_business_id:currentBusinessId,p_stock_count_id:countId,p_reason:reason});if(error)throw error;if(!data?.success)throw new Error("The server did not confirm cancellation.");await stockCountingPage();}catch(e){msg.textContent="Could not cancel stock count: "+(e?.message||"Please try again.");cancel.disabled=false;}};
 }
 
 async function stockPage(){
