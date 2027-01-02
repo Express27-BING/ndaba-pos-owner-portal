@@ -2328,7 +2328,7 @@ $("saveBusinessProfile").onclick=async()=>{
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("profileSaveMessage").textContent="Enter a valid business email address.";return;}
   if(!Number.isFinite(rate)||rate<0||rate>100){$("profileSaveMessage").textContent="Tax rate must be between 0 and 100.";return;}
   const btn=$("saveBusinessProfile");btn.disabled=true;$("profileSaveMessage").textContent="Saving business profile…";
-  const changes={name,trading_name:$("profileTradingName").value.trim()||null,physical_address:$("profileAddress").value.trim()||null,phone:$("profilePhone").value.trim()||null,email:email||null,tax_enabled:$("profileTaxEnabled").checked,tax_label:$("profileTaxLabel").value.trim()||"VAT",tax_rate:rate};
+  const changes={name,trading_name:$("profileTradingName").value.trim()||null,physical_address:$("profileAddress").value.trim()||null,business_type:$("profileBusinessType").value||null,phone:$("profilePhone").value.trim()||null,email:email||null,tax_enabled:$("profileTaxEnabled").checked,tax_label:$("profileTaxLabel").value.trim()||"VAT",tax_rate:rate};
   const {data:saved,error}=await client.from("businesses").update(changes).eq("id",currentBusinessId).select("id,name").maybeSingle();
   btn.disabled=false;
   if(error||!saved){$("profileSaveMessage").textContent="Business profile was not saved: "+(error?.message||"No business record was updated. Check your Owner access.");return;}
