@@ -4,6 +4,15 @@ ALTER TABLE public.shop_registration_requests
   ADD COLUMN IF NOT EXISTS physical_address text,
   ADD COLUMN IF NOT EXISTS business_type text;
 
+-- Backfill approved applications from their already-linked business records.
+-- Existing shop records and approval status are not changed.
+UPDATE public.shop_registration_requests AS request
+SET physical_address = COALESCE(request.physical_address, business.physical_address),
+    business_type = COALESCE(request.business_type, business.business_type)
+FROM public.businesses AS business
+WHERE request.approved_business_id = business.id
+  AND (request.physical_address IS NULL OR request.business_type IS NULL);
+
 CREATE OR REPLACE FUNCTION public.admin_review_shop_registration(
   p_request_id uuid,
   p_admin_user_id uuid,
