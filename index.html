@@ -2267,7 +2267,7 @@ const plan=data.subscription_plans||{};
 $("pageContent").innerHTML=`<section class="panel"><h3>${esc(plan.name||"POS plan")}</h3><p>Status: <strong>${esc(data.status)}</strong></p><p>Billing: ${esc(plan.billing_interval||"—")}</p><p>Period ends: ${data.current_period_ends_at?new Date(data.current_period_ends_at).toLocaleDateString():"Not set"}</p></section>`;
 }
 async function settingsPage(){
-const {data,error}=await client.from("businesses").select("name,trading_name,physical_address,phone,email,currency_code,tax_enabled,tax_label,tax_rate,timezone,business_closing_time,auto_close_tills").eq("id",currentBusinessId).maybeSingle();
+const {data,error}=await client.from("businesses").select("name,trading_name,physical_address,business_type,phone,email,currency_code,tax_enabled,tax_label,tax_rate,timezone,business_closing_time,auto_close_tills").eq("id",currentBusinessId).maybeSingle();
 if(error||!data){await comingSoon("Business profile details could not be loaded.");return;}
 const ownerUserId=currentUser?.id;
 let ownerProfile=null,ownerProfileError=null;
@@ -2293,7 +2293,7 @@ $("pageContent").innerHTML=`
 <div><label for="profilePhone">Business phone</label><input class="pos-field" id="profilePhone" type="tel" maxlength="40" value="${esc(data.phone||"")}"></div>
 <div><label for="profileEmail">Business email</label><input class="pos-field" id="profileEmail" type="email" maxlength="160" value="${esc(data.email||"")}"></div>
 </div>
-<label for="profileAddress">Physical business address</label><textarea class="pos-field" id="profileAddress" rows="3" maxlength="500">${esc(data.physical_address||"")}</textarea>
+<label for="profileAddress">Physical business address</label><textarea class="pos-field" id="profileAddress" rows="3" maxlength="500">${esc(data.physical_address||"")}</textarea>\n<label for="profileBusinessType">Business type</label><select class="pos-field" id="profileBusinessType"><option value="">Choose business type</option>${["Grocery / Supermarket","Pharmacy","Clothing","Hardware","Restaurant","Other"].map(type=>`<option value="${esc(type)}" ${data.business_type===type?"selected":""}>${esc(type)}</option>`).join("")}</select>
 <p class="pos-mini">Business currency: <strong>${esc(data.currency_code||"SZL")}</strong> (managed by your platform setup).</p>
 <h4>Tax settings</h4>
 <label style="display:flex;align-items:center;gap:10px;font-weight:600"><input id="profileTaxEnabled" type="checkbox" style="width:auto" ${data.tax_enabled?"checked":""}> Enable tax on sales</label>
