@@ -68,7 +68,6 @@ Deno.serve(async (req: Request) => {
   const allowedBusinessTypes = ["Grocery / Supermarket","Pharmacy","Clothing","Hardware","Restaurant","Other"];
   if (!allowedBusinessTypes.includes(businessType)) return reply(req,{ok:false,message:"Choose a valid business type."},400);
 
-  const admin = createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const email = user.email.trim().toLowerCase();
 
   const {data:existing,error:readError} = await admin.from("shop_registration_requests")
