@@ -266,6 +266,8 @@ input,select,textarea{max-width:100%;min-width:0}
 <label for="appBusinessName">Shop / Business Name</label><input id="appBusinessName" autocomplete="organization" maxlength="120" placeholder="Enter your business name">
 <label for="appOwnerName">Owner Full Name</label><input id="appOwnerName" autocomplete="name" maxlength="120" placeholder="Enter your full name">
 <label for="appPhone">Mobile Phone Number</label><input id="appPhone" type="tel" autocomplete="tel" maxlength="30" placeholder="Enter your phone number">
+<label for="appAddress">Physical Business Address</label><input id="appAddress" maxlength="300" autocomplete="street-address" placeholder="Street, area and town">
+<label for="appBusinessType">Business Type</label><select id="appBusinessType"><option value="">Choose business type</option><option value="Grocery / Supermarket">Grocery / Supermarket</option><option value="Pharmacy">Pharmacy</option><option value="Clothing">Clothing</option><option value="Hardware">Hardware</option><option value="Restaurant">Restaurant</option><option value="Other">Other</option></select>
 <button class="btn full" id="submitApplication">Submit Shop Application</button>
 </section>
 <section id="registration" class="hidden">
@@ -273,6 +275,8 @@ input,select,textarea{max-width:100%;min-width:0}
 <label for="regBusinessName">Shop / Business Name</label><input id="regBusinessName" autocomplete="organization" maxlength="120" placeholder="Enter your business name">
 <label for="regOwnerName">Owner Full Name</label><input id="regOwnerName" autocomplete="name" maxlength="120" placeholder="Enter your full name">
 <label for="regPhone">Mobile Phone Number</label><input id="regPhone" type="tel" autocomplete="tel" maxlength="30" placeholder="Enter your phone number">
+<label for="regAddress">Physical Business Address</label><input id="regAddress" maxlength="300" autocomplete="street-address" placeholder="Street, area and town">
+<label for="regBusinessType">Business Type</label><select id="regBusinessType"><option value="">Choose business type</option><option value="Grocery / Supermarket">Grocery / Supermarket</option><option value="Pharmacy">Pharmacy</option><option value="Clothing">Clothing</option><option value="Hardware">Hardware</option><option value="Restaurant">Restaurant</option><option value="Other">Other</option></select>
 <label for="regEmail">Email Address</label><input id="regEmail" type="email" autocomplete="email" maxlength="254" placeholder="Enter your email">
 <label for="regPassword">Create Password</label><input id="regPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters">
 <label for="regConfirmPassword">Confirm Password</label><input id="regConfirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter password again">
@@ -394,12 +398,16 @@ if(OWNER_APP_MODE){
     const businessName=$("regBusinessName").value.trim();
     const ownerName=$("regOwnerName").value.trim();
     const phone=$("regPhone").value.trim();
+    const physicalAddress=$("regAddress").value.trim();
+    const businessType=$("regBusinessType").value;
     const email=$("regEmail").value.trim().toLowerCase();
     const password=$("regPassword").value;
     const confirmPassword=$("regConfirmPassword").value;
     if(businessName.length<2||businessName.length>120){authMessage("Enter a business name between 2 and 120 characters.");return;}
     if(ownerName.length<2||ownerName.length>120){authMessage("Enter your full name.");return;}
     if(phone.length<5||phone.length>30){authMessage("Enter a valid mobile phone number.");return;}
+    if(physicalAddress.length<5||physicalAddress.length>300){authMessage("Enter your physical business address (5–300 characters).");return;}
+    if(!businessType){authMessage("Choose your business type.");return;}
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authMessage("Enter a valid email address.");return;}
     if(password.length<8){authMessage("Your password must be at least 8 characters.");return;}
     if(password!==confirmPassword){authMessage("The passwords do not match.");return;}
@@ -410,12 +418,12 @@ if(OWNER_APP_MODE){
         email,password,
         options:{
           emailRedirectTo:redirectTo,
-          data:{ndaba_shop_registration:{business_name:businessName,owner_full_name:ownerName,phone}}
+          data:{ndaba_shop_registration:{business_name:businessName,owner_full_name:ownerName,phone,physical_address:physicalAddress,business_type:businessType}}
         }
       });
       if(error){authMessage(error.message);return;}
       if(data.session&&data.user?.email_confirmed_at){
-        await submitShopRegistration(data.user,{business_name:businessName,owner_full_name:ownerName,phone});
+        await submitShopRegistration(data.user,{business_name:businessName,owner_full_name:ownerName,phone,physical_address:physicalAddress,business_type:businessType});
       }else{
         authMessage("Your account has been created. Please open the verification email we sent to "+email+". After verifying, return to Ndaba POS to submit your shop application.");
       }
@@ -424,10 +432,12 @@ if(OWNER_APP_MODE){
   };
 }
 $("submitApplication").onclick=async()=>{
-  const details={business_name:$("appBusinessName").value.trim(),owner_full_name:$("appOwnerName").value.trim(),phone:$("appPhone").value.trim()};
+  const details={business_name:$("appBusinessName").value.trim(),owner_full_name:$("appOwnerName").value.trim(),phone:$("appPhone").value.trim(),physical_address:$("appAddress").value.trim(),business_type:$("appBusinessType").value};
   if(details.business_name.length<2||details.business_name.length>120){authMessage("Enter a business name between 2 and 120 characters.");return;}
   if(details.owner_full_name.length<2||details.owner_full_name.length>160){authMessage("Enter the owner's full name.");return;}
   if(details.phone.length<5||details.phone.length>40){authMessage("Enter a valid mobile phone number.");return;}
+  if(details.physical_address.length<5||details.physical_address.length>300){authMessage("Enter your physical business address (5–300 characters).");return;}
+  if(!details.business_type){authMessage("Choose your business type.");return;}
   const btn=$("submitApplication");btn.disabled=true;authMessage("Saving your corrected details…");
   try{
     const {data,error}=await client.auth.updateUser({data:{ndaba_shop_registration:details}});
@@ -464,7 +474,7 @@ const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location
 $("sendReset").disabled=false;authMessage(error?error.message:"Password-reset email sent. Open the email and follow its link.");};
 $("loginBtn").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){authMessage("Enter your email and password.");return;}
 $("loginBtn").disabled=true;authMessage("Signing in…");const {data,error}=await client.auth.signInWithPassword({email,password});$("loginBtn").disabled=false;
-if(error){authMessage(error.message);return;}if(OWNER_APP_MODE&&data.user?.user_metadata?.ndaba_shop_registration){const saved=data.user.user_metadata.ndaba_shop_registration;$("appBusinessName").value=saved.business_name||"";$("appOwnerName").value=saved.owner_full_name||"";$("appPhone").value=saved.phone||"";authShow("application");authMessage("Please check your saved details and submit your shop application.");return;}await loadBusiness(data.user);};
+if(error){authMessage(error.message);return;}if(OWNER_APP_MODE&&data.user?.user_metadata?.ndaba_shop_registration){const saved=data.user.user_metadata.ndaba_shop_registration;$("appBusinessName").value=saved.business_name||"";$("appOwnerName").value=saved.owner_full_name||"";$("appPhone").value=saved.phone||"";$("appAddress").value=saved.physical_address||"";$("appBusinessType").value=saved.business_type||"";authShow("application");authMessage("Please check your saved details and submit your shop application.");return;}await loadBusiness(data.user);};
 $("staffLoginBtn").onclick=async()=>{
 if(OWNER_APP_MODE){authMessage("Staff sign-in is not available in the Owner App.");return;}
 const staffCode=$("staffCodeLogin").value.trim().toUpperCase(),pin=$("staffPinLogin").value;
@@ -2415,6 +2425,9 @@ client.auth.onAuthStateChange((event, session) => {
   if (session?.user) {
     const pendingRegistration=session.user.user_metadata?.ndaba_shop_registration;
     if(OWNER_APP_MODE&&pendingRegistration&&typeof pendingRegistration==="object"){
+      if(!pendingRegistration.physical_address||!pendingRegistration.business_type){
+        $("appBusinessName").value=pendingRegistration.business_name||"";$("appOwnerName").value=pendingRegistration.owner_full_name||"";$("appPhone").value=pendingRegistration.phone||"";$("appAddress").value=pendingRegistration.physical_address||"";$("appBusinessType").value=pendingRegistration.business_type||"";authShow("application");authMessage("Please add your physical business address and business type, then submit your application.");return;
+      }
       await submitShopRegistration(session.user,pendingRegistration);
       return;
     }
