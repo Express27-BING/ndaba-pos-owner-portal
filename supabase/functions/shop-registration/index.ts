@@ -35,6 +35,7 @@ Deno.serve(async (req: Request) => {
   if (!url || !publicKey || !serviceKey) return reply(req,{ok:false,message:"Registration service is not configured."},500);
 
   const auth = createClient(url,publicKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  const admin = createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:authData,error:authError} = await auth.auth.getUser(token);
   const user = authData.user;
   if (authError || !user || !user.email_confirmed_at || !user.email) {
