@@ -431,6 +431,20 @@ if(OWNER_APP_MODE){
     finally{btn.disabled=false;}
   };
 }
+async function loadOwnerRegistrationApplication(user){
+  if(!OWNER_APP_MODE||!user)return false;
+  const {data,error}=await client.functions.invoke("shop-registration",{body:{action:"get_application"}});
+  if(error||!data?.ok||!data.application||data.application.status!=="pending")return false;
+  const saved=data.application;
+  $("appBusinessName").value=saved.business_name||"";
+  $("appOwnerName").value=saved.owner_full_name||"";
+  $("appPhone").value=saved.phone||"";
+  $("appAddress").value=saved.physical_address||"";
+  $("appBusinessType").value=saved.business_type||"";
+  authShow("application");
+  authMessage("Your shop application is still awaiting review. You can update your business address and type, then resubmit.");
+  return true;
+}
 $("submitApplication").onclick=async()=>{
   const details={business_name:$("appBusinessName").value.trim(),owner_full_name:$("appOwnerName").value.trim(),phone:$("appPhone").value.trim(),physical_address:$("appAddress").value.trim(),business_type:$("appBusinessType").value};
   if(details.business_name.length<2||details.business_name.length>120){authMessage("Enter a business name between 2 and 120 characters.");return;}
@@ -474,7 +488,7 @@ const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location
 $("sendReset").disabled=false;authMessage(error?error.message:"Password-reset email sent. Open the email and follow its link.");};
 $("loginBtn").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){authMessage("Enter your email and password.");return;}
 $("loginBtn").disabled=true;authMessage("Signing in…");const {data,error}=await client.auth.signInWithPassword({email,password});$("loginBtn").disabled=false;
-if(error){authMessage(error.message);return;}if(OWNER_APP_MODE&&data.user?.user_metadata?.ndaba_shop_registration){const saved=data.user.user_metadata.ndaba_shop_registration;$("appBusinessName").value=saved.business_name||"";$("appOwnerName").value=saved.owner_full_name||"";$("appPhone").value=saved.phone||"";$("appAddress").value=saved.physical_address||"";$("appBusinessType").value=saved.business_type||"";authShow("application");authMessage("Please check your saved details and submit your shop application.");return;}await loadBusiness(data.user);};
+if(error){authMessage(error.message);return;}if(OWNER_APP_MODE&&await loadOwnerRegistrationApplication(data.user))return;if(OWNER_APP_MODE&&data.user?.user_metadata?.ndaba_shop_registration){const saved=data.user.user_metadata.ndaba_shop_registration;$("appBusinessName").value=saved.business_name||"";$("appOwnerName").value=saved.owner_full_name||"";$("appPhone").value=saved.phone||"";$("appAddress").value=saved.physical_address||"";$("appBusinessType").value=saved.business_type||"";authShow("application");authMessage("Please check your saved details and submit your shop application.");return;}await loadBusiness(data.user);};
 $("staffLoginBtn").onclick=async()=>{
 if(OWNER_APP_MODE){authMessage("Staff sign-in is not available in the Owner App.");return;}
 const staffCode=$("staffCodeLogin").value.trim().toUpperCase(),pin=$("staffPinLogin").value;
@@ -2423,6 +2437,7 @@ client.auth.onAuthStateChange((event, session) => {
 
   const { data: { session } } = await client.auth.getSession();
   if (session?.user) {
+    if(OWNER_APP_MODE&&await loadOwnerRegistrationApplication(session.user))return;
     const pendingRegistration=session.user.user_metadata?.ndaba_shop_registration;
     if(OWNER_APP_MODE&&pendingRegistration&&typeof pendingRegistration==="object"){
       if(!pendingRegistration.physical_address||!pendingRegistration.business_type){
