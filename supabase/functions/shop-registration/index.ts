@@ -44,6 +44,17 @@ Deno.serve(async (req: Request) => {
   let body: Record<string,unknown>;
   try { body = await req.json(); } catch { return reply(req,{ok:false,message:"Invalid request."},400); }
 
+  if (body.action === "get_application") {
+    const {data:application,error} = await admin.from("shop_registration_requests")
+      .select("id,business_name,owner_full_name,phone,physical_address,business_type,email,status,created_at")
+      .eq("auth_user_id",user.id).maybeSingle();
+    if (error) {
+      console.error("Applicant request lookup failed:",error.message);
+      return reply(req,{ok:false,message:"Could not load your existing application. Please try again."},500);
+    }
+    return reply(req,{ok:true,application:application ?? null});
+  }
+
   const businessName = typeof body.business_name === "string" ? body.business_name.trim() : "";
   const ownerName = typeof body.owner_full_name === "string" ? body.owner_full_name.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
